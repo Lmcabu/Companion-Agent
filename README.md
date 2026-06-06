@@ -1,1 +1,58 @@
-# Companion-Agent
+# Companion Agent
+
+Private emotional companion iOS app with a FastAPI backend.
+
+Product spec: [docs/MASTER_SPEC.md](docs/MASTER_SPEC.md)  
+API contract: [docs/API.md](docs/API.md)
+
+## Repository layout
+
+```text
+Companion-Agent/
+├── docs/          # Product & API specs
+├── ios/           # SwiftUI app
+└── backend/       # FastAPI + OpenAI
+```
+
+## Quick start (Phase 2)
+
+### 1. Backend
+
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+# Set OPENAI_API_KEY in .env
+uvicorn main:app --reload --host 0.0.0.0 --port 8000
+```
+
+### 2. iOS app
+
+```bash
+cd ios
+xcodegen   # after changing project.yml
+open CompanionAgent.xcodeproj
+```
+
+Run on simulator. In **设置**, leave **使用本地模拟** off to use the API.
+
+Requires Xcode 15+ and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).
+
+## Development phases
+
+| Phase | Status |
+|-------|--------|
+| 1 — SwiftUI static UI | Done |
+| 2 — FastAPI `/chat`, iOS API client | Done |
+| 3 — Supabase memory + mood APIs | Done |
+| 4 — Scheduler + APNs | Planned |
+| 5 — TestFlight polish | Planned |
+
+## iOS ↔ backend
+
+- `ChatRepository` protocol; swap `MockChatRepository` ↔ `APIChatRepository` via Settings toggle.
+- API keys stay on the backend only.
+
+See [backend/README.md](backend/README.md).
