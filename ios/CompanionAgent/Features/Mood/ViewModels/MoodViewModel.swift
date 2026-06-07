@@ -46,6 +46,9 @@ final class MoodViewModel {
                 note: trimmedNote
             )
             note = ""
+            moodScore = 3
+            anxietySource = .work
+            desiredSupport = .comfort
             savedConfirmation = true
             Task {
                 try? await Task.sleep(nanoseconds: 2_000_000_000)

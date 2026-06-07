@@ -72,22 +72,13 @@ final class ProfileViewModel {
         errorMessage = nil
         defer { isSaving = false }
 
-        let updates: [(String, String)] = [
-            ("profile.preferred_address",      preferredAddress),
-            ("profile.preferred_language",     languagePreference),
-            ("agent.default_style",            defaultStyle),
-            ("agent.response_length_default",  responseLengthDefault),
-            ("emotional_support.primary_need", emotionalPrimaryNeed),
-            ("coding.default_teaching_style",  codingStyle),
-        ]
-
         do {
             for (key, path) in stringKeyFields {
-                let trimmed = self[keyPath: path].trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !trimmed.isEmpty else { continue }
+                let value = self[keyPath: path].trimmingCharacters(in: .whitespacesAndNewlines)
+                // Always save so users can clear a previously set field
                 _ = try await client.post(
                     "/memory",
-                    body: MemoryUpsertRequest(userId: APIConfig.userID, memoryKey: key, memoryValue: trimmed),
+                    body: MemoryUpsertRequest(userId: APIConfig.userID, memoryKey: key, memoryValue: value),
                     as: MemoryDTO.self
                 )
             }

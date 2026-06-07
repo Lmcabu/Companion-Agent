@@ -27,6 +27,10 @@ final class ChatViewModel {
         }
     }
 
+    func clearError() {
+        errorMessage = nil
+    }
+
     func sendMessage() async {
         let text = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !isSending else { return }

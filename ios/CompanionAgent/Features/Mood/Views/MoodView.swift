@@ -152,7 +152,7 @@ private struct MoodViewContent: View {
 
     private var pickerCard: some View {
         VStack(spacing: 0) {
-            pickerRow(label: "焦虑来源") {
+            pickerRow(label: viewModel.moodScore <= 3 ? "焦虑来源" : "心情来源") {
                 Picker("", selection: $viewModel.anxietySource) {
                     ForEach(AnxietySource.allCases) { s in
                         Text(s.label).tag(s)
