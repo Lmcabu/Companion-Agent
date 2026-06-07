@@ -13,6 +13,11 @@ struct ContentView: View {
                     Label("心情", systemImage: "heart.text.square")
                 }
 
+            ProfileView()
+                .tabItem {
+                    Label("档案", systemImage: "person.circle")
+                }
+
             SettingsView()
                 .tabItem {
                     Label("设置", systemImage: "gearshape")

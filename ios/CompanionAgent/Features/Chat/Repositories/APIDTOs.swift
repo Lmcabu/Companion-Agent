@@ -56,6 +56,42 @@ struct MessageDTO: Decodable {
     }
 }
 
+// MARK: - Memory
+
+struct MemoryDTO: Decodable {
+    let id: UUID
+    let userId: UUID
+    let memoryKey: String
+    let memoryValue: String
+    let createdAt: Date
+    let updatedAt: Date
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case userId = "user_id"
+        case memoryKey = "memory_key"
+        case memoryValue = "memory_value"
+        case createdAt = "created_at"
+        case updatedAt = "updated_at"
+    }
+}
+
+struct MemoryListDTO: Decodable {
+    let memories: [MemoryDTO]
+}
+
+struct MemoryUpsertRequest: Encodable {
+    let userId: String
+    let memoryKey: String
+    let memoryValue: String
+
+    enum CodingKeys: String, CodingKey {
+        case userId = "user_id"
+        case memoryKey = "memory_key"
+        case memoryValue = "memory_value"
+    }
+}
+
 // MARK: - Mood (API_SPEC)
 
 struct MoodLogRequestBody: Encodable {
