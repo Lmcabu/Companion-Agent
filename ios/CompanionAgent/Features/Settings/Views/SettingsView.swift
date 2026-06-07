@@ -7,10 +7,60 @@ struct SettingsView: View {
     @AppStorage("use_local_mood") private var useLocalMood = false
     @AppStorage(APIConfig.baseURLOverrideKey) private var apiBaseURLOverride = ""
     @AppStorage(APIConfig.userIDKey) private var apiUserID = APIConfig.defaultUserID
+    @AppStorage(ThemeOption.storageKey) private var themeRaw = ThemeOption.blush.rawValue
+    @AppStorage("companion_name") private var companionName = "Luna"
+
+    private var theme: ThemeOption { ThemeOption(rawValue: themeRaw) ?? .blush }
 
     var body: some View {
         NavigationStack {
             Form {
+                // MARK: Theme
+                Section {
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            Text("外观颜色")
+                                .font(.system(size: 14))
+                            Spacer()
+                            Text(theme.displayName)
+                                .font(.system(size: 13))
+                                .foregroundStyle(theme.primaryDeep)
+                        }
+
+                        HStack(spacing: 14) {
+                            ForEach(ThemeOption.allCases, id: \.rawValue) { option in
+                                let selected = themeRaw == option.rawValue
+                                Button {
+                                    withAnimation(.easeInOut(duration: 0.2)) {
+                                        themeRaw = option.rawValue
+                                    }
+                                } label: {
+                                    Circle()
+                                        .fill(option.dotGradient)
+                                        .frame(width: 26, height: 26)
+                                        .overlay(
+                                            Circle()
+                                                .stroke(selected ? option.textMid : Color.clear, lineWidth: 2)
+                                                .padding(-2)
+                                        )
+                                        .scaleEffect(selected ? 1.18 : 1.0)
+                                }
+                                .buttonStyle(.plain)
+                                .animation(.spring(response: 0.25), value: selected)
+                            }
+                        }
+                    }
+                    .padding(.vertical, 4)
+                } header: {
+                    Text("主题")
+                }
+
+                // MARK: Companion
+                Section("伴侣") {
+                    TextField("伴侣名字", text: $companionName)
+                }
+
+                // MARK: Backend
                 Section {
                     TextField("自定义 API 地址", text: $apiBaseURLOverride, prompt: Text(APIConfig.defaultBaseURLString))
                         .textInputAutocapitalization(.never)
@@ -23,38 +73,32 @@ struct SettingsView: View {
                         .font(.caption.monospaced())
 
                     LabeledContent("当前 API", value: APIConfig.baseURL.absoluteString)
-                    LabeledContent("当前用户", value: APIConfig.userID)
+                        .font(.caption)
+                    LabeledContent("当前用户", value: String(APIConfig.userID.prefix(18)) + "…")
+                        .font(.caption)
 
-                    Text("模拟器默认连 127.0.0.1。真机填 Mac 局域网 IP，例如 http://192.168.1.42:8000；backend 用 --host 0.0.0.0 启动。")
+                    Text("模拟器默认连 127.0.0.1。真机填 Mac 局域网 IP，例如 http://192.168.1.42:8000。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } header: {
                     Text("后端连接")
                 }
 
-                Section("聊天") {
-                    Toggle("使用本地模拟（不连服务器）", isOn: $useMockChat)
+                // MARK: Debug
+                Section("调试") {
+                    Toggle("使用本地模拟聊天", isOn: $useMockChat)
+                    Toggle("心情仅保存到本机", isOn: $useLocalMood)
                 }
 
-                Section("心情") {
-                    Toggle("仅保存到本机（不连服务器）", isOn: $useLocalMood)
-                }
-
-                Section("通知偏好（本地预览）") {
-                    Toggle("夜间模式", isOn: $nightModeEnabled)
-                    Text("开启后允许凌晨 1:00 后的主动提醒（后续接入推送）")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-
+                // MARK: Notifications
+                Section("通知") {
+                    Toggle("夜间主动提醒", isOn: $nightModeEnabled)
                     Toggle("暂停主动提醒（24小时）", isOn: $proactivePauseEnabled)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
                 }
 
+                // MARK: About
                 Section("关于") {
                     LabeledContent("版本", value: "1.0.0 (MVP)")
-                    LabeledContent("聊天", value: useMockChat ? "本地模拟" : "API_SPEC /chat")
-                    LabeledContent("心情", value: useLocalMood ? "本机" : "API_SPEC /mood")
                 }
             }
             .navigationTitle("设置")

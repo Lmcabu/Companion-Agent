@@ -11,31 +11,70 @@ struct ChatView: View {
 
 private struct ChatViewContent: View {
     @State private var viewModel = ChatViewModel()
+    @AppStorage(ThemeOption.storageKey) private var themeRaw = ThemeOption.blush.rawValue
+    @AppStorage("companion_name") private var companionName = "Luna"
+
+    private var theme: ThemeOption { ThemeOption(rawValue: themeRaw) ?? .blush }
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                messageList
-                inputBar
-            }
-            .navigationTitle("聊天")
-            .navigationBarTitleDisplayMode(.inline)
-            .task {
-                if viewModel.messages.isEmpty {
-                    await viewModel.loadMessages()
-                }
+        VStack(spacing: 0) {
+            chatHeader
+            divider
+            messageList
+            divider
+            inputBar
+        }
+        .background(theme.bg.ignoresSafeArea())
+        .task {
+            if viewModel.messages.isEmpty {
+                await viewModel.loadMessages()
             }
         }
     }
 
+    // MARK: - Header
+
+    private var chatHeader: some View {
+        HStack(spacing: 0) {
+            Color.clear.frame(width: 36)
+
+            Spacer()
+
+            Text(companionName)
+                .font(.system(size: 16, weight: .medium, design: .serif))
+                .foregroundStyle(theme.textPrimary)
+
+            Spacer()
+
+            Button(action: {}) {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 15))
+                    .foregroundStyle(theme.textLight)
+            }
+            .frame(width: 36)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 11)
+        .background(theme.bg)
+    }
+
+    private var divider: some View {
+        Rectangle()
+            .fill(theme.border)
+            .frame(height: 0.5)
+    }
+
+    // MARK: - Messages
+
     private var messageList: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(spacing: AppTheme.messageSpacing) {
+                LazyVStack(spacing: 10) {
                     if viewModel.isLoading && viewModel.messages.isEmpty {
-                        ProgressView("加载中…")
+                        ProgressView()
+                            .tint(theme.primary)
                             .frame(maxWidth: .infinity)
-                            .padding(.top, 40)
+                            .padding(.top, 48)
                     }
 
                     ForEach(viewModel.messages) { message in
@@ -43,11 +82,13 @@ private struct ChatViewContent: View {
                             .id(message.id)
                     }
                 }
-                .padding(AppTheme.screenPadding)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 14)
             }
+            .background(theme.bg)
             .onChange(of: viewModel.messages.count) { _, _ in
                 if let lastID = viewModel.messages.last?.id {
-                    withAnimation {
+                    withAnimation(.easeOut(duration: 0.2)) {
                         proxy.scrollTo(lastID, anchor: .bottom)
                     }
                 }
@@ -55,41 +96,55 @@ private struct ChatViewContent: View {
         }
     }
 
+    // MARK: - Input bar
+
     private var inputBar: some View {
-        VStack(spacing: 8) {
-            if let errorMessage = viewModel.errorMessage {
-                Text(errorMessage)
+        VStack(spacing: 6) {
+            if let err = viewModel.errorMessage {
+                Text(err)
                     .font(.caption)
                     .foregroundStyle(.red)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, AppTheme.screenPadding)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 6)
             }
 
-            HStack(spacing: 12) {
-                TextField("说点什么…", text: $viewModel.inputText, axis: .vertical)
-                    .lineLimit(1 ... 5)
-                    .textFieldStyle(.roundedBorder)
+            HStack(spacing: 10) {
+                TextField("跟我说说…", text: $viewModel.inputText, axis: .vertical)
+                    .lineLimit(1...5)
+                    .font(.system(size: 14))
+                    .foregroundStyle(theme.textPrimary)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 9)
+                    .background(theme.cardBg)
+                    .overlay(
+                        Capsule().stroke(theme.borderMid, lineWidth: 1)
+                    )
+                    .clipShape(Capsule())
                     .disabled(viewModel.isSending)
 
                 Button {
                     Task { await viewModel.sendMessage() }
                 } label: {
-                    if viewModel.isSending {
-                        ProgressView()
-                            .frame(width: 28, height: 28)
-                    } else {
-                        Image(systemName: "arrow.up.circle.fill")
-                            .font(.system(size: 28))
+                    Group {
+                        if viewModel.isSending {
+                            ProgressView().tint(.white)
+                        } else {
+                            Image(systemName: "paperplane.fill")
+                                .font(.system(size: 13))
+                                .foregroundStyle(.white)
+                                .offset(x: 1)
+                        }
                     }
+                    .frame(width: 35, height: 35)
+                    .background(theme.primary)
+                    .clipShape(Circle())
                 }
-                .disabled(
-                    viewModel.isSending
-                        || viewModel.inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                )
+                .disabled(viewModel.isSending || viewModel.inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
-            .padding(.horizontal, AppTheme.screenPadding)
-            .padding(.vertical, 10)
-            .background(.bar)
+            .padding(.horizontal, 13)
+            .padding(.vertical, 9)
+            .background(theme.bg)
         }
     }
 }
