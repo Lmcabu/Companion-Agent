@@ -3,161 +3,185 @@ import SwiftUI
 struct ProfileView: View {
     @State private var vm = ProfileViewModel()
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(ThemeOption.storageKey) private var themeRaw = ThemeOption.blush.rawValue
+    private var theme: ThemeOption { ThemeOption(rawValue: themeRaw) ?? .blush }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                identitySection
-                styleSection
-                emotionalSection
-                codingSection
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                sheetHeader
 
-                Section {
-                    Button(action: { Task { await vm.save() } }) {
-                        HStack {
-                            Spacer()
-                            if vm.isSaving {
-                                ProgressView()
-                            } else if vm.savedConfirmation {
-                                Label("已保存", systemImage: "checkmark.circle.fill")
-                                    .foregroundStyle(.green)
-                            } else {
-                                Text("保存")
-                                    .fontWeight(.semibold)
-                            }
-                            Spacer()
-                        }
-                    }
-                    .disabled(vm.isSaving)
+                sectionHeader("称呼与身份", icon: "person.circle")
+                card {
+                    fieldRow(label: "AI 叫你", placeholder: "例：老婆、宝贝", hint: "AI 每次对话默认用这个称呼你", text: $vm.preferredAddress)
+                    cardDivider
+                    fieldRow(label: "语言偏好", placeholder: "例：中文优先，技术内容用英文", hint: nil, text: $vm.languagePreference)
                 }
-            }
-            .navigationTitle("我的档案")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("完成") { dismiss() }
+
+                sectionHeader("AI 对话风格", icon: "sparkles")
+                card {
+                    editorRow(label: "默认语气", hint: "AI 说话的基本态度和风格", text: $vm.defaultStyle)
+                    cardDivider
+                    editorRow(label: "回复长度", hint: "AI 回复的长短偏好", text: $vm.responseLengthDefault)
                 }
-            }
-            .task { await vm.load() }
-            .overlay {
-                if vm.isLoading {
-                    ProgressView("加载中…")
-                        .padding()
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+
+                sectionHeader("情感支持", icon: "heart")
+                card {
+                    editorRow(label: "支持方式", hint: "情绪低落时 AI 优先怎么回应你", text: $vm.emotionalPrimaryNeed)
                 }
+
+                sectionHeader("编程助手", icon: "chevron.left.forwardslash.chevron.right")
+                card {
+                    editorRow(label: "教学风格", hint: "AI 帮你学编程时的方式", text: $vm.codingStyle)
+                }
+
+                saveButton
+                    .padding(.horizontal, 16)
+                    .padding(.top, 16)
+
+                Spacer(minLength: 40)
             }
-            .alert("出错了", isPresented: Binding(
-                get: { vm.errorMessage != nil },
-                set: { if !$0 { vm.errorMessage = nil } }
-            )) {
-                Button("好") { vm.errorMessage = nil }
-            } message: {
-                Text(vm.errorMessage ?? "")
+        }
+        .background(theme.bg.ignoresSafeArea())
+        .task { await vm.load() }
+        .overlay {
+            if vm.isLoading {
+                ProgressView()
+                    .tint(theme.primary)
+                    .padding(20)
+                    .background(theme.cardBg, in: RoundedRectangle(cornerRadius: 14))
+                    .shadow(color: .black.opacity(0.08), radius: 12)
             }
         }
-    }
-
-    // MARK: - Sections
-
-    private var identitySection: some View {
-        Section {
-            memoryField(
-                label: "AI 叫你",
-                placeholder: "例：老婆、宝贝、Daisy",
-                text: $vm.preferredAddress,
-                hint: "AI 在每次对话中会用这个称呼你"
-            )
-            memoryField(
-                label: "语言偏好",
-                placeholder: "例：中文优先，英文用于技术场景",
-                text: $vm.languagePreference,
-                hint: "AI 默认使用的语言风格"
-            )
-        } header: {
-            Label("称呼与身份", systemImage: "person.circle")
+        .alert("出错了", isPresented: Binding(
+            get: { vm.errorMessage != nil },
+            set: { if !$0 { vm.errorMessage = nil } }
+        )) {
+            Button("好") { vm.errorMessage = nil }
+        } message: {
+            Text(vm.errorMessage ?? "")
         }
     }
 
-    private var styleSection: some View {
-        Section {
-            memoryEditor(
-                label: "默认风格",
-                text: $vm.defaultStyle,
-                hint: "AI 说话的基本语气和态度"
-            )
-            memoryEditor(
-                label: "回复长度",
-                text: $vm.responseLengthDefault,
-                hint: "AI 回复的长短偏好"
-            )
-        } header: {
-            Label("AI 对话风格", systemImage: "sparkles")
+    // MARK: - Sheet header
+
+    private var sheetHeader: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("档案")
+                    .font(.system(size: 22, weight: .medium, design: .serif))
+                    .foregroundStyle(theme.textPrimary)
+                Text("AI 会记住这些，每次对话都生效")
+                    .font(.system(size: 12))
+                    .foregroundStyle(theme.textLight)
+            }
+            Spacer()
+            Button { dismiss() } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.system(size: 22))
+                    .foregroundStyle(theme.textLight.opacity(0.7))
+            }
         }
+        .padding(.horizontal, 16)
+        .padding(.top, 20)
+        .padding(.bottom, 14)
     }
 
-    private var emotionalSection: some View {
-        Section {
-            memoryEditor(
-                label: "优先方式",
-                text: $vm.emotionalPrimaryNeed,
-                hint: "当你情绪低落时，AI 应该怎么回应你"
-            )
-        } header: {
-            Label("情感支持", systemImage: "heart")
-        }
+    // MARK: - Section header
+
+    private func sectionHeader(_ title: String, icon: String) -> some View {
+        Label(title, systemImage: icon)
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(theme.textLight)
+            .textCase(.uppercase)
+            .kerning(0.5)
+            .padding(.horizontal, 16)
+            .padding(.top, 18)
+            .padding(.bottom, 6)
     }
 
-    private var codingSection: some View {
-        Section {
-            memoryEditor(
-                label: "教学风格",
-                text: $vm.codingStyle,
-                hint: "AI 帮你学编程时的方式"
-            )
-        } header: {
-            Label("编程助手", systemImage: "chevron.left.forwardslash.chevron.right")
-        }
-    }
-
-    // MARK: - Reusable components
+    // MARK: - Card wrapper
 
     @ViewBuilder
-    private func memoryField(
-        label: String,
-        placeholder: String,
-        text: Binding<String>,
-        hint: String
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+    private func card<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        VStack(spacing: 0) {
+            content()
+        }
+        .background(theme.cardBg)
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(theme.border, lineWidth: 1))
+        .padding(.horizontal, 16)
+    }
+
+    private var cardDivider: some View {
+        Rectangle().fill(theme.border).frame(height: 0.5).padding(.leading, 14)
+    }
+
+    // MARK: - Field rows
+
+    @ViewBuilder
+    private func fieldRow(label: String, placeholder: String, hint: String?, text: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
             Text(label)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(theme.textLight)
+                .textCase(.uppercase)
+                .kerning(0.4)
             TextField(placeholder, text: text, axis: .vertical)
                 .lineLimit(1...3)
-            Text(hint)
-                .font(.caption)
-                .foregroundStyle(.tertiary)
+                .font(.system(size: 14))
+                .foregroundStyle(theme.textPrimary)
+            if let hint {
+                Text(hint)
+                    .font(.system(size: 11))
+                    .foregroundStyle(theme.textLight.opacity(0.8))
+            }
         }
-        .padding(.vertical, 2)
+        .padding(14)
     }
 
     @ViewBuilder
-    private func memoryEditor(
-        label: String,
-        text: Binding<String>,
-        hint: String
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+    private func editorRow(label: String, hint: String, text: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
             Text(label)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(theme.textLight)
+                .textCase(.uppercase)
+                .kerning(0.4)
             TextEditor(text: text)
-                .frame(minHeight: 72)
-                .font(.body)
+                .frame(minHeight: 64)
+                .font(.system(size: 14))
+                .foregroundStyle(theme.textPrimary)
+                .scrollContentBackground(.hidden)
             Text(hint)
-                .font(.caption)
-                .foregroundStyle(.tertiary)
+                .font(.system(size: 11))
+                .foregroundStyle(theme.textLight.opacity(0.8))
         }
-        .padding(.vertical, 2)
+        .padding(14)
+    }
+
+    // MARK: - Save button
+
+    private var saveButton: some View {
+        Button { Task { await vm.save() } } label: {
+            HStack {
+                Spacer()
+                if vm.isSaving {
+                    ProgressView().tint(.white)
+                } else if vm.savedConfirmation {
+                    Label("已保存", systemImage: "checkmark.circle.fill").foregroundStyle(.white)
+                } else {
+                    Text("保存").foregroundStyle(.white).fontWeight(.medium)
+                }
+                Spacer()
+            }
+            .font(.system(size: 15))
+            .padding(.vertical, 13)
+            .background(vm.savedConfirmation ? theme.primaryDeep : theme.primary)
+            .clipShape(RoundedRectangle(cornerRadius: 13))
+        }
+        .disabled(vm.isSaving)
+        .animation(.easeInOut(duration: 0.2), value: vm.savedConfirmation)
     }
 }
 
