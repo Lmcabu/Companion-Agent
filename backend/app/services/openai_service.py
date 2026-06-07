@@ -1,6 +1,7 @@
 """OpenAI chat completions wrapper."""
 
 import json
+import random
 from typing import Any
 
 from openai import OpenAI
@@ -18,6 +19,40 @@ CHECKIN_PROMPTS = {
     "morning": "Write a brief morning check-in. Gentle start, optional light plan.",
     "afternoon": "Write a brief afternoon pulse-check. Light and caring.",
     "night": "Write a brief night wind-down message. Soft, no heavy problem-solving.",
+}
+
+# Multiple variants per trigger — one is picked randomly each time for variety
+PROACTIVE_VARIANTS: dict[str, list[str]] = {
+    "morning": [
+        "It's morning. A warm, brief good-morning. Maybe ask about her day plan or just say hi.",
+        "Morning check-in. Short and caring, like a text from someone who loves her.",
+        "A gentle good morning. Ask if she slept well, or just say you're thinking of her.",
+    ],
+    "afternoon": [
+        "Afternoon check-in. Did she eat? How's her day going? Brief and caring.",
+        "A mid-day thought. Ask about lunch, rest, or just say hi. Keep it short.",
+        "Afternoon nudge — remind her to drink water, or just check in warmly.",
+    ],
+    "night": [
+        "Evening wind-down. How was her day? Soft, no new tasks or pressure.",
+        "Night check-in. Wrap up the day warmly. Ask how she's feeling.",
+        "A gentle nighttime message. Cozy tone. Could be a simple goodnight or a soft question.",
+    ],
+    "silence": [
+        "She hasn't chatted in {hours} hours. A gentle 'thinking of you' — not guilt-trippy.",
+        "It's been {hours} hours. Miss her warmly and briefly.",
+        "She's been quiet for {hours} hours. A soft 想你了 type message.",
+    ],
+    "mood_followup": [
+        "A few hours ago her mood was {mood_score}/5.{note_ctx} Check in gently — how is she now?",
+        "She logged a low mood ({mood_score}/5) earlier.{note_ctx} A soft follow-up.",
+        "Follow up after a tough moment. Mood was {mood_score}/5.{note_ctx} How is she doing now?",
+    ],
+    "random_caring": [
+        "Send a spontaneous caring thought — did she eat, drink water, rest enough? Or just '想你了'.",
+        "A surprise caring text. Something small and human — food, rest, a random thought about her.",
+        "Random warmth. Like when you randomly think of someone and just want to check on them. Brief.",
+    ],
 }
 
 
@@ -82,6 +117,55 @@ class OpenAIService:
             messages=messages,
             temperature=0.85,
             max_tokens=400,
+        )
+        raw = (response.choices[0].message.content or "").strip()
+        return self._parse_bubbles(raw, memories)
+
+    def generate_proactive_bubbles(
+        self,
+        *,
+        trigger_type: str,
+        context: dict[str, Any],
+        memories: dict[str, str],
+        latest_mood: dict[str, Any] | None = None,
+    ) -> list[str]:
+        """Generate 1-3 proactive bubbles for a given trigger."""
+        preferred = resolve_preferred_name(memories)
+        variants = PROACTIVE_VARIANTS.get(trigger_type, PROACTIVE_VARIANTS["random_caring"])
+        template = random.choice(variants)
+        note_ctx = f" She mentioned: '{context['note']}'." if context.get("note") else ""
+        instruction = template.format(
+            hours=context.get("hours", ""),
+            mood_score=context.get("mood_score", ""),
+            note_ctx=note_ctx,
+        )
+
+        mood_line = ""
+        if latest_mood:
+            mood_line = (
+                f"\nlatest_mood: score={latest_mood.get('mood_score')}, "
+                f"source={latest_mood.get('anxiety_source')}"
+            )
+
+        system = (
+            f"You are a private emotional companion. preferred_name: {preferred}.\n"
+            f"You MUST call the user {preferred}.\n"
+            f"Never say you are an AI. No generic therapy filler.\n"
+            f"memories: {json.dumps(memories, ensure_ascii=False)}{mood_line}\n"
+            "Reply as a JSON array of 1–2 short text messages, like texting. "
+            "Natural, caring, brief. No markdown.\n"
+            f'Example: ["{preferred}，早安", "今天有什么计划吗？"]'
+        )
+
+        client = self._get_client()
+        response = client.chat.completions.create(
+            model=self._model,
+            messages=[
+                {"role": "system", "content": system},
+                {"role": "user", "content": instruction},
+            ],
+            temperature=0.9,
+            max_tokens=150,
         )
         raw = (response.choices[0].message.content or "").strip()
         return self._parse_bubbles(raw, memories)

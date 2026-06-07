@@ -85,16 +85,51 @@ class SupabaseService:
     def list_messages(self, user_id: str) -> list[dict[str, Any]]:
         raise NotImplementedError
 
+    def save_assistant_message(self, user_id: str, content: str, mode: str) -> dict[str, Any]:
+        raise NotImplementedError
+
+    def schedule_proactive_message(
+        self,
+        *,
+        user_id: str,
+        scheduled_for: datetime,
+        trigger_type: str,
+        bubbles: list[str],
+        context: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        raise NotImplementedError
+
+    def get_pending_proactive_messages(self, user_id: str) -> list[dict[str, Any]]:
+        raise NotImplementedError
+
+    def mark_proactive_messages_sent(self, message_ids: list[str]) -> None:
+        raise NotImplementedError
+
+    def get_last_user_message_time(self, user_id: str) -> datetime | None:
+        raise NotImplementedError
+
+    def get_last_proactive_time(self, user_id: str) -> datetime | None:
+        raise NotImplementedError
+
+    def has_pending_mood_followup(self, user_id: str) -> bool:
+        raise NotImplementedError
+
+    def list_all_user_ids(self) -> list[str]:
+        raise NotImplementedError
+
 
 class InMemorySupabaseService(SupabaseService):
     def __init__(self) -> None:
         self._memories: dict[tuple[str, str], dict[str, Any]] = {}
         self._mood_logs: dict[str, list[dict[str, Any]]] = {}
         self._messages: dict[str, list[dict[str, Any]]] = {}
+        self._scheduled: list[dict[str, Any]] = []
+        self._user_ids: set[str] = set()
 
     def upsert_memory(
         self, user_id: str, memory_key: str, memory_value: str
     ) -> dict[str, Any]:
+        self._user_ids.add(user_id)
         now = datetime.now(timezone.utc)
         key = (user_id, memory_key)
         row = {
@@ -189,6 +224,77 @@ class InMemorySupabaseService(SupabaseService):
 
     def list_messages(self, user_id: str) -> list[dict[str, Any]]:
         return list(self._messages.get(user_id, []))
+
+    def save_assistant_message(self, user_id: str, content: str, mode: str) -> dict[str, Any]:
+        self._user_ids.add(user_id)
+        now = datetime.now(timezone.utc)
+        row = {
+            "id": uuid4(),
+            "user_id": UUID(user_id),
+            "role": "assistant",
+            "content": content,
+            "mode": mode,
+            "created_at": now,
+        }
+        self._messages.setdefault(user_id, []).append(row)
+        return row
+
+    def schedule_proactive_message(
+        self,
+        *,
+        user_id: str,
+        scheduled_for: datetime,
+        trigger_type: str,
+        bubbles: list[str],
+        context: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        import json as _json
+        self._user_ids.add(user_id)
+        row = {
+            "id": str(uuid4()),
+            "user_id": user_id,
+            "scheduled_for": scheduled_for,
+            "trigger_type": trigger_type,
+            "content": _json.dumps(bubbles, ensure_ascii=False),
+            "context": context or {},
+            "status": "pending",
+            "created_at": datetime.now(timezone.utc),
+        }
+        self._scheduled.append(row)
+        return row
+
+    def get_pending_proactive_messages(self, user_id: str) -> list[dict[str, Any]]:
+        now = datetime.now(timezone.utc)
+        return [
+            r for r in self._scheduled
+            if r["user_id"] == user_id
+            and r["status"] == "pending"
+            and r["scheduled_for"] <= now
+        ]
+
+    def mark_proactive_messages_sent(self, message_ids: list[str]) -> None:
+        for row in self._scheduled:
+            if row["id"] in message_ids:
+                row["status"] = "sent"
+
+    def get_last_user_message_time(self, user_id: str) -> datetime | None:
+        msgs = [m for m in self._messages.get(user_id, []) if m["role"] == "user"]
+        return max((m["created_at"] for m in msgs), default=None)
+
+    def get_last_proactive_time(self, user_id: str) -> datetime | None:
+        sent = [r for r in self._scheduled if r["user_id"] == user_id and r["status"] == "sent"]
+        return max((r["created_at"] for r in sent), default=None)
+
+    def has_pending_mood_followup(self, user_id: str) -> bool:
+        return any(
+            r for r in self._scheduled
+            if r["user_id"] == user_id
+            and r["trigger_type"] == "mood_followup"
+            and r["status"] == "pending"
+        )
+
+    def list_all_user_ids(self) -> list[str]:
+        return list(self._user_ids)
 
 
 class SupabasePersistence(SupabaseService):
@@ -391,6 +497,101 @@ class SupabasePersistence(SupabaseService):
             }
             for r in result.data or []
         ]
+
+    def save_assistant_message(self, user_id: str, content: str, mode: str) -> dict[str, Any]:
+        self._ensure_user(user_id)
+        msg_id = str(uuid4())
+        now = datetime.now(timezone.utc).isoformat()
+        self._client.table("messages").insert(
+            {"id": msg_id, "user_id": user_id, "role": "assistant", "content": content, "mode": mode, "created_at": now}
+        ).execute()
+        return {"id": UUID(msg_id), "user_id": UUID(user_id), "role": "assistant", "content": content, "mode": mode, "created_at": _parse_ts(now)}
+
+    def schedule_proactive_message(
+        self,
+        *,
+        user_id: str,
+        scheduled_for: datetime,
+        trigger_type: str,
+        bubbles: list[str],
+        context: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        import json as _json
+        self._ensure_user(user_id)
+        row_id = str(uuid4())
+        now = datetime.now(timezone.utc).isoformat()
+        self._client.table("scheduled_messages").insert({
+            "id": row_id,
+            "user_id": user_id,
+            "scheduled_for": scheduled_for.isoformat(),
+            "trigger_type": trigger_type,
+            "content": _json.dumps(bubbles, ensure_ascii=False),
+            "context": context or {},
+            "status": "pending",
+            "created_at": now,
+        }).execute()
+        return {"id": row_id, "user_id": user_id, "trigger_type": trigger_type, "scheduled_for": scheduled_for}
+
+    def get_pending_proactive_messages(self, user_id: str) -> list[dict[str, Any]]:
+        now = datetime.now(timezone.utc).isoformat()
+        result = (
+            self._client.table("scheduled_messages")
+            .select("id, trigger_type, content, scheduled_for")
+            .eq("user_id", user_id)
+            .eq("status", "pending")
+            .lte("scheduled_for", now)
+            .order("scheduled_for")
+            .execute()
+        )
+        return result.data or []
+
+    def mark_proactive_messages_sent(self, message_ids: list[str]) -> None:
+        for msg_id in message_ids:
+            self._client.table("scheduled_messages").update({"status": "sent"}).eq("id", msg_id).execute()
+
+    def get_last_user_message_time(self, user_id: str) -> datetime | None:
+        result = (
+            self._client.table("messages")
+            .select("created_at")
+            .eq("user_id", user_id)
+            .eq("role", "user")
+            .order("created_at", desc=True)
+            .limit(1)
+            .execute()
+        )
+        if not result.data:
+            return None
+        return _parse_ts(result.data[0]["created_at"])
+
+    def get_last_proactive_time(self, user_id: str) -> datetime | None:
+        result = (
+            self._client.table("scheduled_messages")
+            .select("created_at")
+            .eq("user_id", user_id)
+            .eq("status", "sent")
+            .order("created_at", desc=True)
+            .limit(1)
+            .execute()
+        )
+        if not result.data:
+            return None
+        return _parse_ts(result.data[0]["created_at"])
+
+    def has_pending_mood_followup(self, user_id: str) -> bool:
+        result = (
+            self._client.table("scheduled_messages")
+            .select("id")
+            .eq("user_id", user_id)
+            .eq("trigger_type", "mood_followup")
+            .eq("status", "pending")
+            .limit(1)
+            .execute()
+        )
+        return bool(result.data)
+
+    def list_all_user_ids(self) -> list[str]:
+        result = self._client.table("users").select("id").execute()
+        return [r["id"] for r in result.data or []]
 
 
 def _parse_ts(value: str | datetime) -> datetime:

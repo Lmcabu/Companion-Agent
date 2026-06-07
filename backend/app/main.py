@@ -1,12 +1,24 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.config import get_settings
 from app.deps import get_supabase_service
 from app.models.schemas import HealthResponse
 from app.routes import chat, checkin, memory, messages, mood
+from app.services.proactive_service import start_scheduler, stop_scheduler
 from app.services.supabase_service import SupabasePersistence
 
-app = FastAPI(title="Companion Agent API", version="0.1.0-mvp")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    start_scheduler(tz=get_settings().scheduler_tz)
+    yield
+    stop_scheduler()
+
+
+app = FastAPI(title="Companion Agent API", version="0.1.0-mvp", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,

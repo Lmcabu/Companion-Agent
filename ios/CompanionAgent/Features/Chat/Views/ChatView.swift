@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 struct ChatView: View {
@@ -47,6 +48,10 @@ private struct ChatViewContent: View {
         }
         .task {
             if viewModel.messages.isEmpty { await viewModel.loadMessages() }
+            await viewModel.fetchPendingProactive()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+            Task { await viewModel.fetchPendingProactive() }
         }
         .sheet(isPresented: $showMood) {
             MoodView().presentationDragIndicator(.visible)

@@ -77,6 +77,37 @@ final class ChatViewModel {
         isSending = false
     }
 
+    func fetchPendingProactive() async {
+        guard !isLoading, !isSending else { return }
+        do {
+            let groups = try await repository.fetchPending()
+            guard !groups.isEmpty else { return }
+
+            // Brief pause before the first message — feels like they just sent it
+            try await Task.sleep(nanoseconds: 1_200_000_000)
+
+            for (gi, bubbles) in groups.enumerated() {
+                if gi > 0 {
+                    try await Task.sleep(nanoseconds: 900_000_000) // gap between message groups
+                }
+                for (i, bubble) in bubbles.enumerated() {
+                    let indicator = Message(role: .typing, text: "")
+                    messages.append(indicator)
+                    try await Task.sleep(nanoseconds: typingNanoseconds(for: bubble.text))
+                    messages.removeAll { $0.id == indicator.id }
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
+                        messages.append(bubble)
+                    }
+                    if i < bubbles.count - 1 {
+                        try await Task.sleep(nanoseconds: 320_000_000)
+                    }
+                }
+            }
+        } catch {
+            // Silently ignore — proactive polling is best-effort
+        }
+    }
+
     // ~38ms per character, clamped to [0.7s, 2.8s]
     private func typingNanoseconds(for text: String) -> UInt64 {
         let ms = (Double(text.count) * 38.0).clamped(to: 700...2800)

@@ -6,3 +6,5 @@ pytest
 httpx
 supabase
 openai
+apscheduler
+pytz

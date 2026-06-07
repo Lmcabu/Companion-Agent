@@ -12,6 +12,17 @@ final class APIChatRepository: ChatRepository {
         return response.messages.map { $0.toMessage() }
     }
 
+    func fetchPending() async throws -> [[Message]] {
+        let response: PendingCheckInResponse = try await client.get(
+            "/check-in/pending",
+            query: ["user_id": APIConfig.userID],
+            as: PendingCheckInResponse.self
+        )
+        return response.messages.map { item in
+            item.bubbles.map { Message(role: .assistant, text: $0) }
+        }
+    }
+
     func send(_ text: String) async throws -> [Message] {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw ChatError.emptyMessage }
