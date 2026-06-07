@@ -29,17 +29,6 @@ final class ProfileViewModel {
 
     private let client = APIClient()
 
-    // MARK: - Key mapping
-
-    private let keyFields: [(key: String, path: WritableKeyPath<ProfileViewModel, String>)] = [
-        ("profile.preferred_address",       \.preferredAddress),
-        ("profile.preferred_language",      \.languagePreference),
-        ("agent.default_style",             \.defaultStyle),
-        ("agent.response_length_default",   \.responseLengthDefault),
-        ("emotional_support.primary_need",  \.emotionalPrimaryNeed),
-        ("coding.default_teaching_style",   \.codingStyle),
-    ]
-
     // MARK: - API
 
     func load() async {
@@ -54,9 +43,12 @@ final class ProfileViewModel {
                 as: MemoryListDTO.self
             )
             let map = Dictionary(uniqueKeysWithValues: response.memories.map { ($0.memoryKey, $0.memoryValue) })
-            for (key, path) in keyFields {
-                self[keyPath: path] = map[key] ?? ""
-            }
+            preferredAddress      = map["profile.preferred_address"]      ?? ""
+            languagePreference    = map["profile.preferred_language"]     ?? ""
+            defaultStyle          = map["agent.default_style"]            ?? ""
+            responseLengthDefault = map["agent.response_length_default"]  ?? ""
+            emotionalPrimaryNeed  = map["emotional_support.primary_need"] ?? ""
+            codingStyle           = map["coding.default_teaching_style"]  ?? ""
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -68,13 +60,22 @@ final class ProfileViewModel {
         errorMessage = nil
         defer { isSaving = false }
 
+        let updates: [(String, String)] = [
+            ("profile.preferred_address",      preferredAddress),
+            ("profile.preferred_language",     languagePreference),
+            ("agent.default_style",            defaultStyle),
+            ("agent.response_length_default",  responseLengthDefault),
+            ("emotional_support.primary_need", emotionalPrimaryNeed),
+            ("coding.default_teaching_style",  codingStyle),
+        ]
+
         do {
-            for (key, path) in keyFields {
-                let value = self[keyPath: path].trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !value.isEmpty else { continue }
+            for (key, value) in updates {
+                let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !trimmed.isEmpty else { continue }
                 _ = try await client.post(
                     "/memory",
-                    body: MemoryUpsertRequest(userId: APIConfig.userID, memoryKey: key, memoryValue: value),
+                    body: MemoryUpsertRequest(userId: APIConfig.userID, memoryKey: key, memoryValue: trimmed),
                     as: MemoryDTO.self
                 )
             }

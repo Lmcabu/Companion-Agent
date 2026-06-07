@@ -136,16 +136,16 @@ struct BubbleShape: Shape {
     func path(in rect: CGRect) -> Path {
         let small: CGFloat = 4
         let r = radius
-        let tl: CGFloat = isUser ? r    : r
-        let tr: CGFloat = isUser ? r    : r
+        let tl: CGFloat = r
+        let tr: CGFloat = r
         let br: CGFloat = isUser ? small : r
-        let bl: CGFloat = isUser ? r    : small
-        return Path(UnevenRoundedRectangle(
+        let bl: CGFloat = isUser ? r     : small
+        return UnevenRoundedRectangle(
             topLeadingRadius: tl,
             bottomLeadingRadius: bl,
             bottomTrailingRadius: br,
             topTrailingRadius: tr
-        ).path(in: rect))
+        ).path(in: rect)
     }
 }
 
