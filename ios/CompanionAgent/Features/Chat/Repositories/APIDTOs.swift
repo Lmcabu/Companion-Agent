@@ -14,11 +14,13 @@ struct ChatRequestBody: Encodable {
 
 struct ChatResponseBody: Decodable {
     let reply: String
+    let bubbles: [String]
     let mode: String
     let messageId: UUID
 
     enum CodingKeys: String, CodingKey {
         case reply
+        case bubbles
         case mode
         case messageId = "message_id"
     }

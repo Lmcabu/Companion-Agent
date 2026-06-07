@@ -3,6 +3,7 @@ import Foundation
 enum MessageRole: String, Codable {
     case user
     case assistant
+    case typing  // local only — never persisted or decoded from server
 }
 
 struct Message: Identifiable, Equatable, Codable {

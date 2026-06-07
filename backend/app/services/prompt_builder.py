@@ -128,4 +128,10 @@ def build_system_prompt(
             "recent_messages: " + json.dumps(history, ensure_ascii=False)
         )
 
+    parts.append(
+        "Reply as a JSON array of 1–3 short text messages, like how a caring person texts — "
+        "natural bursts, not one paragraph. No markdown, no bullets, no code blocks. "
+        'Example: ["嗯…", "今天听起来真的很累了", "想聊聊吗？"]'
+    )
+
     return "\n".join(parts)

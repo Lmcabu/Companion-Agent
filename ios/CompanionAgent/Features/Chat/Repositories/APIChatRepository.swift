@@ -12,7 +12,7 @@ final class APIChatRepository: ChatRepository {
         return response.messages.map { $0.toMessage() }
     }
 
-    func send(_ text: String) async throws -> Message {
+    func send(_ text: String) async throws -> [Message] {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw ChatError.emptyMessage }
 
@@ -21,12 +21,8 @@ final class APIChatRepository: ChatRepository {
             body: ChatRequestBody(userId: APIConfig.userID, message: trimmed),
             as: ChatResponseBody.self
         )
-        return Message(
-            id: response.messageId,
-            role: .assistant,
-            text: response.reply,
-            timestamp: Date(),
-            mode: response.mode
-        )
+        return response.bubbles.map { bubble in
+            Message(role: .assistant, text: bubble, mode: response.mode)
+        }
     }
 }

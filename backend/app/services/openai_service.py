@@ -44,6 +44,24 @@ class OpenAIService:
         latest_mood: dict[str, Any] | None,
         recent_messages: list[dict[str, Any]] | None = None,
     ) -> str:
+        bubbles = self.generate_reply_bubbles(
+            user_message=user_message,
+            mode=mode,
+            memories=memories,
+            latest_mood=latest_mood,
+            recent_messages=recent_messages,
+        )
+        return " ".join(bubbles)
+
+    def generate_reply_bubbles(
+        self,
+        *,
+        user_message: str,
+        mode: str,
+        memories: dict[str, str],
+        latest_mood: dict[str, Any] | None,
+        recent_messages: list[dict[str, Any]] | None = None,
+    ) -> list[str]:
         system_prompt = build_system_prompt(
             mode=mode,
             memories=memories,
@@ -62,11 +80,25 @@ class OpenAIService:
         response = client.chat.completions.create(
             model=self._model,
             messages=messages,
-            temperature=0.8,
-            max_tokens=300,
+            temperature=0.85,
+            max_tokens=400,
         )
         raw = (response.choices[0].message.content or "").strip()
-        return self._sanitize_reply(raw, memories, ensure_preferred_name=True)
+        return self._parse_bubbles(raw, memories)
+
+    def _parse_bubbles(self, raw: str, memories: dict[str, str]) -> list[str]:
+        """Parse JSON array of bubble strings; fall back to single bubble."""
+        try:
+            start = raw.index("[")
+            end = raw.rindex("]") + 1
+            parsed = json.loads(raw[start:end])
+            if isinstance(parsed, list) and all(isinstance(b, str) for b in parsed):
+                bubbles = [b.strip() for b in parsed if b.strip()][:3]
+                if bubbles:
+                    return [self._sanitize_reply(b, memories) for b in bubbles]
+        except (ValueError, json.JSONDecodeError):
+            pass
+        return [self._sanitize_reply(raw, memories, ensure_preferred_name=True)]
 
     def generate_checkin(
         self, *, system_prompt: str, time_of_day: str

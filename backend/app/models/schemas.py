@@ -49,6 +49,7 @@ class ChatRequest(BaseModel):
 
 class ChatResponse(BaseModel):
     reply: str
+    bubbles: list[str]
     mode: str
     message_id: str
 

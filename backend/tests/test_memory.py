@@ -34,13 +34,13 @@ def test_get_memories(client, memory_store):
 
 def test_chat_loads_memories_before_prompt(client, memory_store, mock_openai):
     captured: list[dict] = []
-    original = MockOpenAIService.generate_reply
+    original = MockOpenAIService.generate_reply_bubbles
 
-    def spy_reply(**kwargs):
+    def spy_bubbles(**kwargs):
         captured.append(kwargs)
         return original(mock_openai, **kwargs)
 
-    mock_openai.generate_reply = spy_reply  # type: ignore[method-assign]
+    mock_openai.generate_reply_bubbles = spy_bubbles  # type: ignore[method-assign]
 
     client.post(
         "/chat",

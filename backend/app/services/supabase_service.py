@@ -72,6 +72,16 @@ class SupabaseService:
     ) -> dict[str, Any]:
         raise NotImplementedError
 
+    def save_chat_turn_bubbles(
+        self,
+        *,
+        user_id: str,
+        user_content: str,
+        bubbles: list[str],
+        mode: str,
+    ) -> dict[str, Any]:
+        raise NotImplementedError
+
     def list_messages(self, user_id: str) -> list[dict[str, Any]]:
         raise NotImplementedError
 
@@ -139,6 +149,21 @@ class InMemorySupabaseService(SupabaseService):
         assistant_content: str,
         mode: str,
     ) -> dict[str, Any]:
+        return self.save_chat_turn_bubbles(
+            user_id=user_id,
+            user_content=user_content,
+            bubbles=[assistant_content],
+            mode=mode,
+        )
+
+    def save_chat_turn_bubbles(
+        self,
+        *,
+        user_id: str,
+        user_content: str,
+        bubbles: list[str],
+        mode: str,
+    ) -> dict[str, Any]:
         now = datetime.now(timezone.utc)
         user_row = {
             "id": uuid4(),
@@ -148,16 +173,19 @@ class InMemorySupabaseService(SupabaseService):
             "mode": None,
             "created_at": now,
         }
-        assistant_row = {
-            "id": uuid4(),
-            "user_id": UUID(user_id),
-            "role": "assistant",
-            "content": assistant_content,
-            "mode": mode,
-            "created_at": now,
-        }
-        self._messages.setdefault(user_id, []).extend([user_row, assistant_row])
-        return assistant_row
+        self._messages.setdefault(user_id, []).append(user_row)
+        last_row: dict[str, Any] = {}
+        for bubble in bubbles:
+            last_row = {
+                "id": uuid4(),
+                "user_id": UUID(user_id),
+                "role": "assistant",
+                "content": bubble,
+                "mode": mode,
+                "created_at": now,
+            }
+            self._messages[user_id].append(last_row)
+        return last_row
 
     def list_messages(self, user_id: str) -> list[dict[str, Any]]:
         return list(self._messages.get(user_id, []))
@@ -295,6 +323,21 @@ class SupabasePersistence(SupabaseService):
         assistant_content: str,
         mode: str,
     ) -> dict[str, Any]:
+        return self.save_chat_turn_bubbles(
+            user_id=user_id,
+            user_content=user_content,
+            bubbles=[assistant_content],
+            mode=mode,
+        )
+
+    def save_chat_turn_bubbles(
+        self,
+        *,
+        user_id: str,
+        user_content: str,
+        bubbles: list[str],
+        mode: str,
+    ) -> dict[str, Any]:
         self._ensure_user(user_id)
         now = datetime.now(timezone.utc).isoformat()
         user_msg_id = str(uuid4())
@@ -307,22 +350,24 @@ class SupabasePersistence(SupabaseService):
                 "created_at": now,
             }
         ).execute()
-        assistant_id = str(uuid4())
-        self._client.table("messages").insert(
-            {
-                "id": assistant_id,
-                "user_id": user_id,
-                "role": "assistant",
-                "content": assistant_content,
-                "mode": mode,
-                "created_at": now,
-            }
-        ).execute()
+        last_id = ""
+        for bubble in bubbles:
+            last_id = str(uuid4())
+            self._client.table("messages").insert(
+                {
+                    "id": last_id,
+                    "user_id": user_id,
+                    "role": "assistant",
+                    "content": bubble,
+                    "mode": mode,
+                    "created_at": now,
+                }
+            ).execute()
         return {
-            "id": UUID(assistant_id),
+            "id": UUID(last_id),
             "user_id": UUID(user_id),
             "role": "assistant",
-            "content": assistant_content,
+            "content": bubbles[-1],
             "mode": mode,
             "created_at": _parse_ts(now),
         }

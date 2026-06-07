@@ -21,6 +21,9 @@ def test_chat_returns_reply_with_mock_openai(client):
     assert "reply" in data
     assert data["reply"]
     assert "老婆" in data["reply"]
+    assert "bubbles" in data
+    assert isinstance(data["bubbles"], list)
+    assert len(data["bubbles"]) >= 1
     for phrase in BANNED_PHRASES:
         assert phrase not in data["reply"]
 
@@ -40,7 +43,8 @@ def test_chat_saves_user_and_assistant_messages(client, memory_store):
         json={"user_id": DEV_USER_ID, "message": "你好"},
     )
     messages = memory_store.list_messages(DEV_USER_ID)
-    assert len(messages) == 2
+    # mock returns 2 bubbles → 1 user row + 2 assistant rows
+    assert len(messages) == 3
     assert messages[0]["role"] == "user"
-    assert messages[1]["role"] == "assistant"
     assert messages[0]["content"] == "你好"
+    assert all(m["role"] == "assistant" for m in messages[1:])
