@@ -297,10 +297,10 @@ class SupabasePersistence(SupabaseService):
     ) -> dict[str, Any]:
         self._ensure_user(user_id)
         now = datetime.now(timezone.utc).isoformat()
-        user_id_str = str(uuid4())
+        user_msg_id = str(uuid4())
         self._client.table("messages").insert(
             {
-                "id": user_id_str,
+                "id": user_msg_id,
                 "user_id": user_id,
                 "role": "user",
                 "content": user_content,

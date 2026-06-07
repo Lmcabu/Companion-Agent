@@ -7,18 +7,20 @@ final class ProfileViewModel {
     // MARK: - Editable fields (map to memory keys)
 
     // 称呼与身份
-    var preferredAddress: String = ""
-    var languagePreference: String = ""
+    var preferredAddress: String = ""       // profile.preferred_address  (primary name)
+    var preferredNames: String = ""         // profile.preferred_names    (comma-separated list)
+    var useDynamicName: Bool = false        // agent.use_dynamic_name     (AI picks from list)
+    var languagePreference: String = ""     // profile.preferred_language
 
     // AI 风格
-    var defaultStyle: String = ""
-    var responseLengthDefault: String = ""
+    var defaultStyle: String = ""           // agent.default_style
+    var responseLengthDefault: String = ""  // agent.response_length_default
 
     // 情感支持
-    var emotionalPrimaryNeed: String = ""
+    var emotionalPrimaryNeed: String = ""   // emotional_support.primary_need
 
     // 编程助手
-    var codingStyle: String = ""
+    var codingStyle: String = ""            // coding.default_teaching_style
 
     // MARK: - State
 
@@ -29,10 +31,11 @@ final class ProfileViewModel {
 
     private let client = APIClient()
 
-    // MARK: - Key mapping
+    // MARK: - Key mapping (String fields only)
 
-    private let keyFields: [(key: String, path: WritableKeyPath<ProfileViewModel, String>)] = [
+    private let stringKeyFields: [(key: String, path: WritableKeyPath<ProfileViewModel, String>)] = [
         ("profile.preferred_address",       \.preferredAddress),
+        ("profile.preferred_names",         \.preferredNames),
         ("profile.preferred_language",      \.languagePreference),
         ("agent.default_style",             \.defaultStyle),
         ("agent.response_length_default",   \.responseLengthDefault),
@@ -54,9 +57,10 @@ final class ProfileViewModel {
                 as: MemoryListDTO.self
             )
             let map = Dictionary(uniqueKeysWithValues: response.memories.map { ($0.memoryKey, $0.memoryValue) })
-            for (key, path) in keyFields {
+            for (key, path) in stringKeyFields {
                 self[keyPath: path] = map[key] ?? ""
             }
+            useDynamicName = map["agent.use_dynamic_name"] == "true"
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -69,7 +73,7 @@ final class ProfileViewModel {
         defer { isSaving = false }
 
         do {
-            for (key, path) in keyFields {
+            for (key, path) in stringKeyFields {
                 let value = self[keyPath: path].trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !value.isEmpty else { continue }
                 _ = try await client.post(
@@ -78,6 +82,16 @@ final class ProfileViewModel {
                     as: MemoryDTO.self
                 )
             }
+            // Always persist the bool toggle
+            _ = try await client.post(
+                "/memory",
+                body: MemoryUpsertRequest(
+                    userId: APIConfig.userID,
+                    memoryKey: "agent.use_dynamic_name",
+                    memoryValue: useDynamicName ? "true" : "false"
+                ),
+                as: MemoryDTO.self
+            )
             savedConfirmation = true
             Task {
                 try? await Task.sleep(nanoseconds: 2_000_000_000)

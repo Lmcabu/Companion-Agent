@@ -55,11 +55,27 @@ struct ProfileView: View {
     private var identitySection: some View {
         Section {
             memoryField(
-                label: "AI 叫你",
+                label: "主称呼",
                 placeholder: "例：老婆、宝贝、Daisy",
                 text: $vm.preferredAddress,
-                hint: "AI 在每次对话中会用这个称呼你"
+                hint: "AI 在每次对话中默认用这个称呼你"
             )
+            memoryField(
+                label: "称呼列表",
+                placeholder: "例：老婆, 宝宝, 老公的人",
+                text: $vm.preferredNames,
+                hint: "多个称呼用逗号分隔，开启「AI 自由切换」后生效"
+            )
+            Toggle(isOn: $vm.useDynamicName) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("AI 自由切换称呼")
+                        .font(.subheadline)
+                    Text("开启后 AI 会在称呼列表中自然变换，关闭则固定用主称呼")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .disabled(vm.preferredNames.trimmingCharacters(in: .whitespaces).isEmpty)
             memoryField(
                 label: "语言偏好",
                 placeholder: "例：中文优先，英文用于技术场景",
@@ -81,7 +97,7 @@ struct ProfileView: View {
             memoryEditor(
                 label: "回复长度",
                 text: $vm.responseLengthDefault,
-                hint: "AI 回复的长短偏好"
+                hint: "AI 回复的长短偏好，例：简短 2-3 句 / 可以展开说"
             )
         } header: {
             Label("AI 对话风格", systemImage: "sparkles")
@@ -105,7 +121,7 @@ struct ProfileView: View {
             memoryEditor(
                 label: "教学风格",
                 text: $vm.codingStyle,
-                hint: "AI 帮你学编程时的方式"
+                hint: "AI 帮你学编程时的方式，例：先给答案再解释 / 引导我自己想"
             )
         } header: {
             Label("编程助手", systemImage: "chevron.left.forwardslash.chevron.right")

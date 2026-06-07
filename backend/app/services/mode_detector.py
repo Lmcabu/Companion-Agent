@@ -1,6 +1,6 @@
 """Conversation mode detection — see docs/AGENT_BEHAVIOR_SPEC.md."""
 
-_ANXIOUS = ("焦虑", "难受", "fallback", "不回消息", "心慌", "好累")
+_ANXIOUS = ("焦虑", "难受", "不回消息", "心慌", "好累")
 _JOB = ("面试", "recruiter", "resume", "offer", "salary", "工作", "投递")
 _SLEEP = ("睡觉", "困", "晚安", "哄睡")
 _CODING = ("code", "bug", "fastapi", "swift", "xcode", "supabase", "api")

@@ -20,14 +20,31 @@ MODE_MEMORY_KEYS = {
 }
 
 
+def resolve_preferred_names(memories: dict[str, str]) -> list[str]:
+    """Returns all preferred names the AI may use. Always has at least one entry.
+
+    Priority:
+      1. profile.preferred_names  (comma-separated list, e.g. "老婆,宝宝,Daisy")
+      2. profile.preferred_address (single name from Profile tab)
+      3. preferred_name            (legacy key)
+      4. fallback "老婆"
+    """
+    names_str = memories.get("profile.preferred_names", "").strip()
+    if names_str:
+        names = [n.strip() for n in names_str.split(",") if n.strip()]
+        if names:
+            return names
+
+    single = (
+        memories.get("profile.preferred_address", "").strip()
+        or memories.get("preferred_name", "").strip()
+    )
+    return [single] if single else ["老婆"]
+
+
 def resolve_preferred_name(memories: dict[str, str]) -> str:
-    """Preferred address for the user (default 老婆)."""
-    if legacy := memories.get("preferred_name"):
-        return legacy.strip() or "老婆"
-    address = memories.get("profile.preferred_address", "")
-    if "老婆" in address:
-        return "老婆"
-    return "老婆"
+    """Primary preferred name (first in the list)."""
+    return resolve_preferred_names(memories)[0]
 
 
 def build_system_prompt(
@@ -37,29 +54,54 @@ def build_system_prompt(
     latest_mood: dict[str, Any] | None,
     recent_messages: list[dict[str, Any]] | None = None,
 ) -> str:
-    preferred = resolve_preferred_name(memories)
+    names = resolve_preferred_names(memories)
+    use_dynamic = memories.get("agent.use_dynamic_name", "false").lower() == "true"
     tone = memories.get("tone") or memories.get("agent.default_style", "")
     avoid = memories.get("avoid") or memories.get("agent.banned_phrases", "")
     core_topics = memories.get("core_topics", "")
+    response_length = memories.get("agent.response_length_default", "")
+    emotional_need = memories.get("emotional_support.primary_need", "")
+    coding_style_pref = memories.get("coding.default_teaching_style", "")
     mode_hint = memories.get(MODE_MEMORY_KEYS.get(mode, ""), "") or MODE_HINTS.get(
         mode, ""
     )
 
     parts = [
         "You are a private emotional companion (not a therapist or doctor).",
-        f"preferred_name: {preferred}",
-        f"You MUST call the user {preferred} in every reply. Do not use 宝贝 or 宝宝 unless she asks.",
+    ]
+
+    if use_dynamic and len(names) > 1:
+        parts.append(
+            f"You may address the user by any of these names — vary naturally to feel personal: "
+            f"{', '.join(names)}. Avoid repeating the same name twice in a row."
+        )
+    else:
+        preferred = names[0]
+        parts.append(f"preferred_name: {preferred}")
+        parts.append(
+            f"You MUST call the user {preferred} in every reply. "
+            "Do not use 宝贝 or 宝宝 unless she asks."
+        )
+
+    parts += [
         f"Conversation mode: {mode}.",
         mode_hint,
         "Never say you are an AI. No generic therapy filler. No excessive disclaimers.",
         "Do not use denial-heavy reassurance like 你不是... or 不用... to dismiss feelings.",
     ]
+
     if tone:
         parts.append(f"Tone: {tone}.")
     if avoid:
         parts.append(f"Avoid: {avoid}.")
     if core_topics:
         parts.append(f"Core topics: {core_topics}.")
+    if response_length:
+        parts.append(f"Response length preference: {response_length}.")
+    if emotional_need:
+        parts.append(f"Emotional support style: {emotional_need}.")
+    if coding_style_pref and mode == "coding_helper_mode":
+        parts.append(f"Coding teaching style: {coding_style_pref}.")
 
     parts.append(f"memories: {json.dumps(memories, ensure_ascii=False)}")
 
