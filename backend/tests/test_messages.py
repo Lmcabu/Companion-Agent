@@ -15,9 +15,10 @@ def test_list_messages_after_chat(client, memory_store):
     response = client.get("/messages", params={"user_id": DEV_USER_ID})
     assert response.status_code == 200
     messages = response.json()["messages"]
-    assert len(messages) == 2
+    # mock returns 2 bubbles → 1 user + 2 assistant rows
+    assert len(messages) == 3
     assert messages[0]["role"] == "user"
     assert messages[0]["content"] == "你好"
-    assert messages[1]["role"] == "assistant"
-    assert messages[1]["content"]
-    assert messages[1]["mode"] == "normal_mode"
+    assert all(m["role"] == "assistant" for m in messages[1:])
+    assert all(m["content"] for m in messages[1:])
+    assert all(m["mode"] == "normal_mode" for m in messages[1:])

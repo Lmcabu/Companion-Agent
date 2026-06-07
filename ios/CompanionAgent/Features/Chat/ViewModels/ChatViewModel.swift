@@ -33,21 +33,55 @@ final class ChatViewModel {
 
         isSending = true
         errorMessage = nil
-        let savedText = text
         inputText = ""
 
-        let pendingUser = Message(role: .user, text: savedText)
+        // 1. Show user message immediately (optimistic)
+        let pendingUser = Message(role: .user, text: text)
         messages.append(pendingUser)
 
+        // 2. Show typing indicator while waiting for API response
+        let waitIndicator = Message(role: .typing, text: "")
+        messages.append(waitIndicator)
+
         do {
-            _ = try await repository.send(savedText)
-            messages = try await repository.loadMessages()
+            let bubbles = try await repository.send(text)
+            messages.removeAll { $0.id == waitIndicator.id }
+
+            // 3. Reveal each bubble with a realistic per-bubble typing delay
+            for (i, bubble) in bubbles.enumerated() {
+                let indicator = Message(role: .typing, text: "")
+                messages.append(indicator)
+
+                try await Task.sleep(nanoseconds: typingNanoseconds(for: bubble.text))
+
+                messages.removeAll { $0.id == indicator.id }
+                withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
+                    messages.append(bubble)
+                }
+
+                if i < bubbles.count - 1 {
+                    try await Task.sleep(nanoseconds: 320_000_000) // 0.32s gap between bubbles
+                }
+            }
         } catch {
             messages.removeAll { $0.id == pendingUser.id }
+            messages.removeAll { $0.role == .typing }
             errorMessage = error.localizedDescription
-            inputText = savedText
+            inputText = text
         }
 
         isSending = false
+    }
+
+    // ~38ms per character, clamped to [0.7s, 2.8s]
+    private func typingNanoseconds(for text: String) -> UInt64 {
+        let ms = (Double(text.count) * 38.0).clamped(to: 700...2800)
+        return UInt64(ms * 1_000_000)
+    }
+}
+
+private extension Double {
+    func clamped(to range: ClosedRange<Double>) -> Double {
+        min(max(self, range.lowerBound), range.upperBound)
     }
 }

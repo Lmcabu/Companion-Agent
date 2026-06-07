@@ -14,7 +14,7 @@ class MockOpenAIService(OpenAIService):
     def __init__(self) -> None:
         super().__init__(api_key="test-mock-key")
 
-    def generate_reply(
+    def generate_reply_bubbles(
         self,
         *,
         user_message: str,
@@ -22,11 +22,11 @@ class MockOpenAIService(OpenAIService):
         memories: dict[str, str],
         latest_mood: dict | None,
         recent_messages: list | None = None,
-    ) -> str:
+    ) -> list[str]:
         _ = (mode, memories, latest_mood, recent_messages)
         if "作为一个AI" in user_message:
-            return "bad"
-        return "老婆，我在呢。今天先好好照顾自己。"
+            return ["bad"]
+        return ["老婆，我在呢。", "今天先好好照顾自己。"]
 
     def generate_checkin(
         self, *, system_prompt: str, time_of_day: str

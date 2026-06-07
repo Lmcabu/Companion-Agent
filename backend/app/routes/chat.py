@@ -25,7 +25,7 @@ def post_chat(
     recent_messages = store.list_messages(body.user_id)
 
     try:
-        reply = openai.generate_reply(
+        bubbles = openai.generate_reply_bubbles(
             user_message=text,
             mode=mode,
             memories=memories,
@@ -35,15 +35,16 @@ def post_chat(
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
-    assistant_row = store.save_chat_turn(
+    last_row = store.save_chat_turn_bubbles(
         user_id=body.user_id,
         user_content=text,
-        assistant_content=reply,
+        bubbles=bubbles,
         mode=mode,
     )
 
     return ChatResponse(
-        reply=reply,
+        reply=" ".join(bubbles),
+        bubbles=bubbles,
         mode=mode,
-        message_id=str(assistant_row["id"]),
+        message_id=str(last_row["id"]),
     )

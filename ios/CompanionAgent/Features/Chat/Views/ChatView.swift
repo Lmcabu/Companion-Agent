@@ -39,14 +39,27 @@ private struct ChatViewContent: View {
                     }
 
                     ForEach(viewModel.messages) { message in
-                        MessageBubbleView(message: message)
-                            .id(message.id)
+                        if message.role == .typing {
+                            TypingIndicatorView()
+                                .id(message.id)
+                                .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .leading)))
+                        } else {
+                            MessageBubbleView(message: message)
+                                .id(message.id)
+                                .transition(.asymmetric(
+                                    insertion: .scale(
+                                        scale: 0.88,
+                                        anchor: message.role == .user ? .bottomTrailing : .bottomLeading
+                                    ).combined(with: .opacity),
+                                    removal: .opacity
+                                ))
+                        }
                     }
                 }
                 .padding(AppTheme.screenPadding)
             }
-            .onChange(of: viewModel.messages.count) { _, _ in
-                if let lastID = viewModel.messages.last?.id {
+            .onChange(of: viewModel.messages) { _, newMessages in
+                if let lastID = newMessages.last?.id {
                     withAnimation {
                         proxy.scrollTo(lastID, anchor: .bottom)
                     }

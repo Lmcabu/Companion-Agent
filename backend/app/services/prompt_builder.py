@@ -24,10 +24,8 @@ def resolve_preferred_name(memories: dict[str, str]) -> str:
     """Preferred address for the user (default 老婆)."""
     if legacy := memories.get("preferred_name"):
         return legacy.strip() or "老婆"
-    address = memories.get("profile.preferred_address", "")
-    if "老婆" in address:
-        return "老婆"
-    return "老婆"
+    address = memories.get("profile.preferred_address", "").strip()
+    return address if address else "老婆"
 
 
 def build_system_prompt(
@@ -85,5 +83,11 @@ def build_system_prompt(
         parts.append(
             "recent_messages: " + json.dumps(history, ensure_ascii=False)
         )
+
+    parts.append(
+        "Reply as a JSON array of 1–3 short text messages, like how a caring person texts — "
+        "natural bursts, not one paragraph. No markdown, no bullets, no code blocks. "
+        'Example: ["嗯…", "今天听起来真的很累了", "想聊聊吗？"]'
+    )
 
     return "\n".join(parts)
