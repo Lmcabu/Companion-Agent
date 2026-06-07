@@ -15,6 +15,7 @@ class Settings:
     )
     checkin_max_length: int = 200
     chat_max_length: int = 400
+    scheduler_tz: str = os.getenv("SCHEDULER_TZ", "America/New_York")
 
 
 @lru_cache

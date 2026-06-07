@@ -88,16 +88,23 @@ create table if not exists device_tokens (
 );
 
 -- ---------------------------------------------------------------------------
--- scheduled_messages (proactive check-ins — future delivery)
+-- scheduled_messages (proactive messages — scheduler + reactive triggers)
+-- content: JSON array of bubble strings e.g. '["嗯…","今天怎么样？"]'
+-- trigger_type: what caused the message
+-- context: JSONB metadata used at generation time (mood score, silence hours, etc.)
 -- ---------------------------------------------------------------------------
 create table if not exists scheduled_messages (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references users (id) on delete cascade,
   scheduled_for timestamptz not null,
-  time_of_day text not null check (
-    time_of_day in ('morning', 'afternoon', 'night')
+  trigger_type text not null default 'morning' check (
+    trigger_type in ('morning', 'afternoon', 'night', 'silence', 'mood_followup', 'random_caring')
+  ),
+  time_of_day text check (
+    time_of_day is null or time_of_day in ('morning', 'afternoon', 'night')
   ),
   content text not null,
+  context jsonb,
   status text not null default 'pending' check (
     status in ('pending', 'sent', 'cancelled')
   ),
@@ -106,6 +113,19 @@ create table if not exists scheduled_messages (
 
 create index if not exists scheduled_messages_user_scheduled_idx
   on scheduled_messages (user_id, scheduled_for);
+
+create index if not exists scheduled_messages_status_idx
+  on scheduled_messages (status, scheduled_for);
+
+-- ---------------------------------------------------------------------------
+-- Migration: run these if the table already exists from a previous schema
+-- ---------------------------------------------------------------------------
+-- alter table scheduled_messages
+--   alter column time_of_day drop not null,
+--   drop constraint if exists scheduled_messages_time_of_day_check,
+--   add column if not exists trigger_type text not null default 'morning'
+--     check (trigger_type in ('morning','afternoon','night','silence','mood_followup','random_caring')),
+--   add column if not exists context jsonb;
 
 -- ---------------------------------------------------------------------------
 -- RLS (enable before production — policies TBD with auth)

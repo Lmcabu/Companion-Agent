@@ -94,6 +94,24 @@ struct MemoryUpsertRequest: Encodable {
     }
 }
 
+// MARK: - Proactive check-ins
+
+struct PendingCheckInResponse: Decodable {
+    let messages: [PendingCheckInItem]
+}
+
+struct PendingCheckInItem: Decodable {
+    let id: String
+    let triggerType: String
+    let bubbles: [String]
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case triggerType = "trigger_type"
+        case bubbles
+    }
+}
+
 // MARK: - Mood (API_SPEC)
 
 struct MoodLogRequestBody: Encodable {

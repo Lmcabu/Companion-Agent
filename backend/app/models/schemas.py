@@ -111,3 +111,13 @@ class CheckInGenerateRequest(BaseModel):
 
 class CheckInGenerateResponse(BaseModel):
     message: str
+
+
+class PendingMessageItem(BaseModel):
+    id: str
+    trigger_type: str
+    bubbles: list[str]
+
+
+class PendingMessagesResponse(BaseModel):
+    messages: list[PendingMessageItem]
