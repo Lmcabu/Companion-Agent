@@ -11,54 +11,153 @@ struct ChatView: View {
 
 private struct ChatViewContent: View {
     @State private var viewModel = ChatViewModel()
+    @State private var showMenu = false
+    @State private var showMood = false
+    @State private var showProfile = false
+    @State private var showSettings = false
+
     @AppStorage(ThemeOption.storageKey) private var themeRaw = ThemeOption.blush.rawValue
     @AppStorage("companion_name") private var companionName = "Luna"
-
     private var theme: ThemeOption { ThemeOption(rawValue: themeRaw) ?? .blush }
 
     var body: some View {
-        VStack(spacing: 0) {
-            chatHeader
-            divider
-            messageList
-            divider
-            inputBar
-        }
-        .background(theme.bg.ignoresSafeArea())
-        .task {
-            if viewModel.messages.isEmpty {
-                await viewModel.loadMessages()
+        ZStack(alignment: .top) {
+            // Full-bleed background
+            theme.bg.ignoresSafeArea()
+
+            VStack(spacing: 0) {
+                chatHeader
+                thinDivider
+                messageList
+                thinDivider
+                inputBar
+            }
+
+            // Floating menu overlay
+            if showMenu {
+                Color.black.opacity(0.01)
+                    .ignoresSafeArea()
+                    .onTapGesture {
+                        withAnimation(.spring(response: 0.25)) { showMenu = false }
+                    }
+
+                floatingMenu
+                    .transition(.scale(scale: 0.88, anchor: .topLeading).combined(with: .opacity))
             }
         }
+        .task {
+            if viewModel.messages.isEmpty { await viewModel.loadMessages() }
+        }
+        .sheet(isPresented: $showMood)     { MoodView() }
+        .sheet(isPresented: $showProfile)  { ProfileView() }
+        .sheet(isPresented: $showSettings) { SettingsView() }
     }
 
     // MARK: - Header
 
     private var chatHeader: some View {
         HStack(spacing: 0) {
-            Color.clear.frame(width: 36)
+            // Back / menu trigger
+            Button {
+                withAnimation(.spring(response: 0.25)) { showMenu.toggle() }
+            } label: {
+                Image(systemName: showMenu ? "xmark" : "chevron.left")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(theme.textLight)
+                    .frame(width: 36, height: 36)
+                    .animation(.easeInOut(duration: 0.15), value: showMenu)
+            }
 
             Spacer()
 
-            Text(companionName)
-                .font(.system(size: 16, weight: .medium, design: .serif))
-                .foregroundStyle(theme.textPrimary)
+            // Center: avatar circle + name + status
+            VStack(spacing: 3) {
+                Circle()
+                    .fill(theme.primary.opacity(0.35))
+                    .frame(width: 34, height: 34)
+                    .overlay(
+                        Text(String(companionName.prefix(1)))
+                            .font(.system(size: 14, weight: .medium, design: .serif))
+                            .foregroundStyle(theme.primaryDeep)
+                    )
+
+                HStack(spacing: 4) {
+                    Text(companionName)
+                        .font(.system(size: 14, weight: .medium, design: .serif))
+                        .foregroundStyle(theme.textPrimary)
+                    Circle()
+                        .fill(Color(hex: 0x6BC97E))
+                        .frame(width: 6, height: 6)
+                }
+
+                Text("在呢")
+                    .font(.system(size: 10))
+                    .foregroundStyle(theme.textLight)
+            }
 
             Spacer()
 
-            Button(action: {}) {
+            // Right: settings
+            Button { showSettings = true } label: {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 15))
                     .foregroundStyle(theme.textLight)
+                    .frame(width: 36, height: 36)
             }
-            .frame(width: 36)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 11)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
         .background(theme.bg)
     }
 
-    private var divider: some View {
+    // MARK: - Floating menu
+
+    private var floatingMenu: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            menuRow("心情", systemImage: "heart") {
+                showMood = true; withAnimation { showMenu = false }
+            }
+            Divider().overlay(theme.border)
+            menuRow("档案", systemImage: "person.circle") {
+                showProfile = true; withAnimation { showMenu = false }
+            }
+            Divider().overlay(theme.border)
+            menuRow("设置", systemImage: "gearshape") {
+                showSettings = true; withAnimation { showMenu = false }
+            }
+        }
+        .frame(width: 130)
+        .background(
+            RoundedRectangle(cornerRadius: 13)
+                .fill(theme.cardBg)
+                .shadow(color: Color.black.opacity(0.10), radius: 14, x: 0, y: 6)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 13))
+        .padding(.leading, 14)
+        .padding(.top, 62)  // just below the header
+    }
+
+    @ViewBuilder
+    private func menuRow(_ label: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 13))
+                    .foregroundStyle(theme.primaryDeep)
+                    .frame(width: 18)
+                Text(label)
+                    .font(.system(size: 14))
+                    .foregroundStyle(theme.textPrimary)
+                Spacer()
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+        }
+    }
+
+    // MARK: - Divider
+
+    private var thinDivider: some View {
         Rectangle()
             .fill(theme.border)
             .frame(height: 0.5)
@@ -74,9 +173,8 @@ private struct ChatViewContent: View {
                         ProgressView()
                             .tint(theme.primary)
                             .frame(maxWidth: .infinity)
-                            .padding(.top, 48)
+                            .padding(.top, 60)
                     }
-
                     ForEach(viewModel.messages) { message in
                         MessageBubbleView(message: message)
                             .id(message.id)
@@ -99,14 +197,14 @@ private struct ChatViewContent: View {
     // MARK: - Input bar
 
     private var inputBar: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 0) {
             if let err = viewModel.errorMessage {
                 Text(err)
                     .font(.caption)
                     .foregroundStyle(.red)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16)
-                    .padding(.top, 6)
+                    .padding(.top, 8)
             }
 
             HStack(spacing: 10) {
@@ -117,9 +215,7 @@ private struct ChatViewContent: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 9)
                     .background(theme.cardBg)
-                    .overlay(
-                        Capsule().stroke(theme.borderMid, lineWidth: 1)
-                    )
+                    .overlay(Capsule().stroke(theme.borderMid, lineWidth: 1))
                     .clipShape(Capsule())
                     .disabled(viewModel.isSending)
 
@@ -136,14 +232,15 @@ private struct ChatViewContent: View {
                                 .offset(x: 1)
                         }
                     }
-                    .frame(width: 35, height: 35)
+                    .frame(width: 36, height: 36)
                     .background(theme.primary)
                     .clipShape(Circle())
                 }
                 .disabled(viewModel.isSending || viewModel.inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             .padding(.horizontal, 13)
-            .padding(.vertical, 9)
+            .padding(.top, 9)
+            .padding(.bottom, 10)
             .background(theme.bg)
         }
     }
