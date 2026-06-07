@@ -12,6 +12,7 @@ struct MoodView: View {
 private struct MoodViewContent: View {
     @State private var viewModel = MoodViewModel()
     @AppStorage(ThemeOption.storageKey) private var themeRaw = ThemeOption.blush.rawValue
+    @Environment(\.dismiss) private var dismiss
     private var theme: ThemeOption { ThemeOption(rawValue: themeRaw) ?? .blush }
 
     private let faces: [(emoji: String, label: String)] = [
@@ -66,6 +67,18 @@ private struct MoodViewContent: View {
         }
         .background(theme.bg.ignoresSafeArea())
         .task { await viewModel.loadLatest() }
+        .safeAreaInset(edge: .top) {
+            HStack {
+                Spacer()
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 22))
+                        .foregroundStyle(theme.textLight)
+                        .padding([.top, .trailing], 16)
+                }
+            }
+            .background(theme.bg)
+        }
         .alert("出错了", isPresented: Binding(
             get: { viewModel.errorMessage != nil },
             set: { if !$0 { viewModel.errorMessage = nil } }

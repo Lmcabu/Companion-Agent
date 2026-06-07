@@ -12,6 +12,8 @@ struct SettingsView: View {
 
     private var theme: ThemeOption { ThemeOption(rawValue: themeRaw) ?? .blush }
 
+    @Environment(\.dismiss) private var dismiss
+
     var body: some View {
         NavigationStack {
             Form {
@@ -102,6 +104,11 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("设置")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("完成") { dismiss() }
+                }
+            }
         }
     }
 }

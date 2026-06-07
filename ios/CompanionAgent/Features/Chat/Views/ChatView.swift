@@ -48,9 +48,15 @@ private struct ChatViewContent: View {
         .task {
             if viewModel.messages.isEmpty { await viewModel.loadMessages() }
         }
-        .sheet(isPresented: $showMood)     { MoodView() }
-        .sheet(isPresented: $showProfile)  { ProfileView() }
-        .sheet(isPresented: $showSettings) { SettingsView() }
+        .sheet(isPresented: $showMood) {
+            MoodView().presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showProfile) {
+            ProfileView().presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showSettings) {
+            SettingsView().presentationDragIndicator(.visible)
+        }
     }
 
     // MARK: - Header

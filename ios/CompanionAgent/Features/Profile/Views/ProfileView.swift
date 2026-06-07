@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ProfileView: View {
     @State private var vm = ProfileViewModel()
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
@@ -31,6 +32,11 @@ struct ProfileView: View {
                 }
             }
             .navigationTitle("我的档案")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("完成") { dismiss() }
+                }
+            }
             .task { await vm.load() }
             .overlay {
                 if vm.isLoading {
