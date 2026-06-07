@@ -75,7 +75,7 @@ final class ProfileViewModel {
         do {
             for (key, path) in stringKeyFields {
                 let value = self[keyPath: path].trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !value.isEmpty else { continue }
+                // Always save so users can clear a previously set field
                 _ = try await client.post(
                     "/memory",
                     body: MemoryUpsertRequest(userId: APIConfig.userID, memoryKey: key, memoryValue: value),

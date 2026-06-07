@@ -47,14 +47,12 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
 
                     Toggle("暂停主动提醒（24小时）", isOn: $proactivePauseEnabled)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
                 }
 
                 Section("关于") {
                     LabeledContent("版本", value: "1.0.0 (MVP)")
-                    LabeledContent("聊天", value: useMockChat ? "本地模拟" : "API_SPEC /chat")
-                    LabeledContent("心情", value: useLocalMood ? "本机" : "API_SPEC /mood")
+                    LabeledContent("聊天", value: useMockChat ? "本地模拟" : "服务器")
+                    LabeledContent("心情", value: useLocalMood ? "本机" : "服务器")
                 }
             }
             .navigationTitle("设置")

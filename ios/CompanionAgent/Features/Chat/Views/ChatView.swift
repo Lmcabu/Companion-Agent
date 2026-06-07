@@ -36,11 +36,18 @@ private struct ChatViewContent: View {
                         ProgressView("加载中…")
                             .frame(maxWidth: .infinity)
                             .padding(.top, 40)
+                    } else if !viewModel.isLoading && viewModel.messages.isEmpty {
+                        emptyState
                     }
 
                     ForEach(viewModel.messages) { message in
                         MessageBubbleView(message: message)
                             .id(message.id)
+                    }
+
+                    if viewModel.isSending {
+                        typingIndicator
+                            .id("typing")
                     }
                 }
                 .padding(AppTheme.screenPadding)
@@ -52,17 +59,61 @@ private struct ChatViewContent: View {
                     }
                 }
             }
+            .onChange(of: viewModel.isSending) { _, sending in
+                if sending {
+                    withAnimation {
+                        proxy.scrollTo("typing", anchor: .bottom)
+                    }
+                }
+            }
+        }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "bubble.left.and.bubble.right")
+                .font(.system(size: 40))
+                .foregroundStyle(.tertiary)
+            Text("说点什么吧，我在这里。")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 80)
+    }
+
+    private var typingIndicator: some View {
+        HStack {
+            HStack(spacing: 4) {
+                ForEach(0..<3, id: \.self) { i in
+                    TypingDot(delay: Double(i) * 0.2)
+                }
+            }
+            .padding(.horizontal, AppTheme.bubbleHorizontalPadding)
+            .padding(.vertical, AppTheme.bubbleVerticalPadding)
+            .background(AppTheme.assistantBubbleColor)
+            .clipShape(RoundedRectangle(cornerRadius: AppTheme.bubbleCornerRadius))
+
+            Spacer(minLength: 48)
         }
     }
 
     private var inputBar: some View {
         VStack(spacing: 8) {
             if let errorMessage = viewModel.errorMessage {
-                Text(errorMessage)
-                    .font(.caption)
-                    .foregroundStyle(.red)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, AppTheme.screenPadding)
+                HStack {
+                    Text(errorMessage)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Button {
+                        viewModel.clearError()
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.horizontal, AppTheme.screenPadding)
             }
 
             HStack(spacing: 12) {
@@ -91,6 +142,27 @@ private struct ChatViewContent: View {
             .padding(.vertical, 10)
             .background(.bar)
         }
+    }
+}
+
+private struct TypingDot: View {
+    let delay: Double
+    @State private var scale: CGFloat = 0.5
+
+    var body: some View {
+        Circle()
+            .fill(Color.secondary.opacity(0.5))
+            .frame(width: 8, height: 8)
+            .scaleEffect(scale)
+            .onAppear {
+                withAnimation(
+                    .easeInOut(duration: 0.5)
+                    .repeatForever()
+                    .delay(delay)
+                ) {
+                    scale = 1.0
+                }
+            }
     }
 }
 

@@ -22,7 +22,7 @@ private struct MoodViewContent: View {
                         in: 1 ... 5
                     )
 
-                    Picker("焦虑来源", selection: $viewModel.anxietySource) {
+                    Picker(viewModel.moodScore <= 3 ? "焦虑来源" : "心情来源", selection: $viewModel.anxietySource) {
                         ForEach(AnxietySource.allCases) { source in
                             Text(source.label).tag(source)
                         }
