@@ -16,6 +16,9 @@ private struct ChatViewContent: View {
     @State private var showMood = false
     @State private var showProfile = false
     @State private var showSettings = false
+    @State private var showShareSheet = false
+    @State private var shareItems: [Any] = []
+    @State private var exportErrorMessage: String?
 
     @AppStorage(ThemeOption.storageKey) private var themeRaw = ThemeOption.blush.rawValue
     @AppStorage("companion_name") private var companionName = "Luna"
@@ -23,7 +26,6 @@ private struct ChatViewContent: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            // Full-bleed background
             theme.bg.ignoresSafeArea()
 
             VStack(spacing: 0) {
@@ -34,7 +36,6 @@ private struct ChatViewContent: View {
                 inputBar
             }
 
-            // Floating menu overlay
             if showMenu {
                 Color.black.opacity(0.01)
                     .ignoresSafeArea()
@@ -62,13 +63,27 @@ private struct ChatViewContent: View {
         .sheet(isPresented: $showSettings) {
             SettingsView().presentationDragIndicator(.visible)
         }
+        .sheet(isPresented: $showShareSheet) {
+            ActivityShareSheet(items: shareItems)
+        }
+        .alert("导出失败", isPresented: exportErrorPresented) {
+            Button("好", role: .cancel) { exportErrorMessage = nil }
+        } message: {
+            Text(exportErrorMessage ?? "")
+        }
+    }
+
+    private var exportErrorPresented: Binding<Bool> {
+        Binding(
+            get: { exportErrorMessage != nil },
+            set: { if !$0 { exportErrorMessage = nil } }
+        )
     }
 
     // MARK: - Header
 
     private var chatHeader: some View {
         HStack(spacing: 0) {
-            // Back / menu trigger
             Button {
                 withAnimation(.spring(response: 0.25)) { showMenu.toggle() }
             } label: {
@@ -81,7 +96,6 @@ private struct ChatViewContent: View {
 
             Spacer()
 
-            // Center: avatar circle + name + status
             VStack(spacing: 3) {
                 Circle()
                     .fill(theme.primary.opacity(0.35))
@@ -108,7 +122,6 @@ private struct ChatViewContent: View {
 
             Spacer()
 
-            // Right: settings
             Button { showSettings = true } label: {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 15))
@@ -136,8 +149,12 @@ private struct ChatViewContent: View {
             menuRow("设置", systemImage: "gearshape") {
                 showSettings = true; withAnimation { showMenu = false }
             }
+            Divider().overlay(theme.border)
+            menuRow("导出聊天", systemImage: "square.and.arrow.up") {
+                exportCurrentChat(); withAnimation { showMenu = false }
+            }
         }
-        .frame(width: 130)
+        .frame(width: 150)
         .background(
             RoundedRectangle(cornerRadius: 13)
                 .fill(theme.cardBg)
@@ -145,7 +162,7 @@ private struct ChatViewContent: View {
         )
         .clipShape(RoundedRectangle(cornerRadius: 13))
         .padding(.leading, 14)
-        .padding(.top, 62)  // just below the header
+        .padding(.top, 62)
     }
 
     @ViewBuilder
@@ -165,8 +182,6 @@ private struct ChatViewContent: View {
             .padding(.vertical, 12)
         }
     }
-
-    // MARK: - Divider
 
     private var thinDivider: some View {
         Rectangle()
@@ -205,11 +220,6 @@ private struct ChatViewContent: View {
                                 ))
                         }
                     }
-
-                    if viewModel.isSending {
-                        typingIndicator
-                            .id("typing")
-                    }
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 14)
@@ -219,13 +229,6 @@ private struct ChatViewContent: View {
                 if let lastID = newMessages.last?.id {
                     withAnimation {
                         proxy.scrollTo(lastID, anchor: .bottom)
-                    }
-                }
-            }
-            .onChange(of: viewModel.isSending) { _, sending in
-                if sending {
-                    withAnimation {
-                        proxy.scrollTo("typing", anchor: .bottom)
                     }
                 }
             }
@@ -245,20 +248,24 @@ private struct ChatViewContent: View {
         .padding(.top, 80)
     }
 
-    private var typingIndicator: some View {
-        HStack {
-            HStack(spacing: 4) {
-                ForEach(0..<3, id: \.self) { i in
-                    TypingDot(delay: Double(i) * 0.2)
-                }
-            }
-            .padding(.horizontal, AppTheme.bubbleHorizontalPadding)
-            .padding(.vertical, AppTheme.bubbleVerticalPadding)
-            .background(AppTheme.assistantBubbleColor)
-            .clipShape(RoundedRectangle(cornerRadius: AppTheme.bubbleCornerRadius))
-
-            Spacer(minLength: 48)
+    private func exportCurrentChat() {
+        do {
+            shareItems = try ChatMessageExporter.makeExportFiles(
+                messages: viewModel.messages,
+                options: .init(
+                    companionName: companionName,
+                    userID: APIConfig.userID
+                )
+            )
+            showShareSheet = true
+        } catch {
+            exportErrorMessage = error.localizedDescription
         }
+    }
+
+    private var canSend: Bool {
+        !viewModel.isSending
+            && !viewModel.inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     // MARK: - Input bar
@@ -278,7 +285,7 @@ private struct ChatViewContent: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-                .padding(.horizontal, AppTheme.screenPadding)
+                .padding(.horizontal, 14)
             }
 
             HStack(spacing: 10) {
@@ -291,53 +298,25 @@ private struct ChatViewContent: View {
                     .background(theme.cardBg)
                     .overlay(Capsule().stroke(theme.borderMid, lineWidth: 1))
                     .clipShape(Capsule())
-                    .disabled(viewModel.isSending)
 
                 Button {
                     Task { await viewModel.sendMessage() }
                 } label: {
-                    Group {
-                        if viewModel.isSending {
-                            ProgressView().tint(.white)
-                        } else {
-                            Image(systemName: "paperplane.fill")
-                                .font(.system(size: 13))
-                                .foregroundStyle(.white)
-                                .offset(x: 1)
-                        }
-                    }
-                    .frame(width: 36, height: 36)
-                    .background(theme.primary)
-                    .clipShape(Circle())
+                    Image(systemName: "paperplane.fill")
+                        .font(.system(size: 13))
+                        .foregroundStyle(.white)
+                        .offset(x: 1)
+                        .frame(width: 36, height: 36)
+                        .background(theme.primary.opacity(canSend ? 1 : 0.45))
+                        .clipShape(Circle())
                 }
-                .disabled(viewModel.isSending || viewModel.inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(!canSend)
             }
             .padding(.horizontal, 13)
             .padding(.top, 9)
             .padding(.bottom, 10)
             .background(theme.bg)
         }
-    }
-}
-
-private struct TypingDot: View {
-    let delay: Double
-    @State private var scale: CGFloat = 0.5
-
-    var body: some View {
-        Circle()
-            .fill(Color.secondary.opacity(0.5))
-            .frame(width: 8, height: 8)
-            .scaleEffect(scale)
-            .onAppear {
-                withAnimation(
-                    .easeInOut(duration: 0.5)
-                    .repeatForever()
-                    .delay(delay)
-                ) {
-                    scale = 1.0
-                }
-            }
     }
 }
 

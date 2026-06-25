@@ -43,6 +43,20 @@ final class ProfileViewModel {
         ("coding.default_teaching_style",   \.codingStyle),
     ]
 
+    /// @Observable forbids `self[keyPath:] =` assignment; route writes explicitly.
+    private func setStringField(_ path: WritableKeyPath<ProfileViewModel, String>, to value: String) {
+        switch path {
+        case \.preferredAddress: preferredAddress = value
+        case \.preferredNames: preferredNames = value
+        case \.languagePreference: languagePreference = value
+        case \.defaultStyle: defaultStyle = value
+        case \.responseLengthDefault: responseLengthDefault = value
+        case \.emotionalPrimaryNeed: emotionalPrimaryNeed = value
+        case \.codingStyle: codingStyle = value
+        default: break
+        }
+    }
+
     // MARK: - API
 
     func load() async {
@@ -58,7 +72,7 @@ final class ProfileViewModel {
             )
             let map = Dictionary(uniqueKeysWithValues: response.memories.map { ($0.memoryKey, $0.memoryValue) })
             for (key, path) in stringKeyFields {
-                self[keyPath: path] = map[key] ?? ""
+                setStringField(path, to: map[key] ?? "")
             }
             useDynamicName = map["agent.use_dynamic_name"] == "true"
         } catch {

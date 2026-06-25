@@ -1,13 +1,16 @@
 import SwiftUI
 
 struct TypingIndicatorView: View {
+    @AppStorage(ThemeOption.storageKey) private var themeRaw = ThemeOption.blush.rawValue
+    private var theme: ThemeOption { ThemeOption(rawValue: themeRaw) ?? .blush }
+
     @State private var animating = false
 
     var body: some View {
         HStack(spacing: 5) {
             ForEach(0..<3, id: \.self) { i in
                 Circle()
-                    .fill(Color.secondary.opacity(0.55))
+                    .fill(theme.textMid.opacity(0.75))
                     .frame(width: 7, height: 7)
                     .offset(y: animating ? -5 : 0)
                     .animation(
@@ -18,12 +21,15 @@ struct TypingIndicatorView: View {
                     )
             }
         }
-        .padding(.horizontal, AppTheme.bubbleHorizontalPadding)
-        .padding(.vertical, AppTheme.bubbleVerticalPadding + 4)
-        .background(AppTheme.assistantBubbleColor)
-        .clipShape(RoundedRectangle(cornerRadius: AppTheme.bubbleCornerRadius))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 14)
+        .background(theme.cardBg)
+        .overlay(
+            BubbleShape(isUser: false, radius: 18)
+                .stroke(theme.border, lineWidth: 1)
+        )
+        .clipShape(BubbleShape(isUser: false, radius: 18))
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.leading, 0)
         .onAppear { animating = true }
     }
 }
@@ -31,4 +37,5 @@ struct TypingIndicatorView: View {
 #Preview {
     TypingIndicatorView()
         .padding()
+        .background(ThemeOption.blush.bg)
 }

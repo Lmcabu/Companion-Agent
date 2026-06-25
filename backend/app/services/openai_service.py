@@ -2,17 +2,27 @@
 
 import json
 import random
+import re
 from typing import Any
 
 from openai import OpenAI
 
 from app.config import get_settings
-from app.services.prompt_builder import build_system_prompt, resolve_preferred_name
+from app.services.prompt_builder import (
+    build_system_prompt,
+    memories_for_prompt,
+    resolve_preferred_name,
+)
 
 BANNED_PHRASES = (
     "作为一个AI",
     "As an AI language model",
     "I am an AI",
+)
+
+_INSTRUCTION_LEAK_RE = re.compile(
+    r"^Call the user.*?conversation\.?\s*[,，]\s*",
+    re.IGNORECASE | re.DOTALL,
 )
 
 CHECKIN_PROMPTS = {
@@ -147,11 +157,17 @@ class OpenAIService:
                 f"source={latest_mood.get('anxiety_source')}"
             )
 
+        contextual_memories = memories_for_prompt(memories)
+        memories_line = (
+            f"memories: {json.dumps(contextual_memories, ensure_ascii=False)}\n"
+            if contextual_memories
+            else ""
+        )
         system = (
             f"You are a private emotional companion. preferred_name: {preferred}.\n"
             f"You MUST call the user {preferred}.\n"
             f"Never say you are an AI. No generic therapy filler.\n"
-            f"memories: {json.dumps(memories, ensure_ascii=False)}{mood_line}\n"
+            f"{memories_line}{mood_line}\n"
             "Reply as a JSON array of 1–2 short text messages, like texting. "
             "Natural, caring, brief. No markdown.\n"
             f'Example: ["{preferred}，早安", "今天有什么计划吗？"]'
@@ -232,6 +248,7 @@ class OpenAIService:
         max_len = max_length or get_settings().chat_max_length
         preferred = resolve_preferred_name(memories)
         reply = text.strip()
+        reply = _INSTRUCTION_LEAK_RE.sub("", reply).strip()
         for phrase in BANNED_PHRASES:
             if phrase in reply:
                 reply = f"{preferred}，我在呢。先抱抱你，慢慢来。"

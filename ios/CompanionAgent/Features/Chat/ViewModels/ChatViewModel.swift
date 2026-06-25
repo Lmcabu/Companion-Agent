@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SwiftUI
 
 @Observable
 final class ChatViewModel {
@@ -51,7 +52,10 @@ final class ChatViewModel {
             let bubbles = try await repository.send(text)
             messages.removeAll { $0.id == waitIndicator.id }
 
-            // 3. Reveal each bubble with a realistic per-bubble typing delay
+            if !bubbles.isEmpty {
+                try await Task.sleep(nanoseconds: thinkingNanoseconds())
+            }
+
             for (i, bubble) in bubbles.enumerated() {
                 let indicator = Message(role: .typing, text: "")
                 messages.append(indicator)
@@ -64,7 +68,7 @@ final class ChatViewModel {
                 }
 
                 if i < bubbles.count - 1 {
-                    try await Task.sleep(nanoseconds: 320_000_000) // 0.32s gap between bubbles
+                    try await Task.sleep(nanoseconds: Self.betweenBubblesNs)
                 }
             }
         } catch {
@@ -84,11 +88,14 @@ final class ChatViewModel {
             guard !groups.isEmpty else { return }
 
             // Brief pause before the first message — feels like they just sent it
-            try await Task.sleep(nanoseconds: 1_200_000_000)
+            try await Task.sleep(nanoseconds: 2_000_000_000)
 
             for (gi, bubbles) in groups.enumerated() {
                 if gi > 0 {
-                    try await Task.sleep(nanoseconds: 900_000_000) // gap between message groups
+                    try await Task.sleep(nanoseconds: 1_400_000_000)
+                }
+                if !bubbles.isEmpty {
+                    try await Task.sleep(nanoseconds: thinkingNanoseconds())
                 }
                 for (i, bubble) in bubbles.enumerated() {
                     let indicator = Message(role: .typing, text: "")
@@ -99,7 +106,7 @@ final class ChatViewModel {
                         messages.append(bubble)
                     }
                     if i < bubbles.count - 1 {
-                        try await Task.sleep(nanoseconds: 320_000_000)
+                        try await Task.sleep(nanoseconds: Self.betweenBubblesNs)
                     }
                 }
             }
@@ -108,9 +115,15 @@ final class ChatViewModel {
         }
     }
 
-    // ~38ms per character, clamped to [0.7s, 2.8s]
+    private static let betweenBubblesNs: UInt64 = 650_000_000
+
     private func typingNanoseconds(for text: String) -> UInt64 {
-        let ms = (Double(text.count) * 38.0).clamped(to: 700...2800)
+        let ms = (Double(text.count) * 58.0).clamped(to: 1_200...4_500)
+        return UInt64(ms * 1_000_000)
+    }
+
+    private func thinkingNanoseconds() -> UInt64 {
+        let ms = Double.random(in: 1_000...1_800)
         return UInt64(ms * 1_000_000)
     }
 }

@@ -26,7 +26,7 @@ values
 (
   '00000000-0000-4000-8000-000000000001',
   'profile.preferred_address',
-  $$Call the user “老婆” by default. Do not call her “宝宝” unless she explicitly asks in the current conversation.$$
+  $$老婆$$
 ),
 
 (

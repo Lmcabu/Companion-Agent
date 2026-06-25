@@ -10,6 +10,10 @@ struct SettingsView: View {
     @AppStorage(ThemeOption.storageKey) private var themeRaw = ThemeOption.blush.rawValue
     @AppStorage("companion_name") private var companionName = "Luna"
     @Environment(\.dismiss) private var dismiss
+    @State private var isExporting = false
+    @State private var showShareSheet = false
+    @State private var shareItems: [Any] = []
+    @State private var exportErrorMessage: String?
 
     private var theme: ThemeOption { ThemeOption(rawValue: themeRaw) ?? .blush }
 
@@ -77,6 +81,26 @@ struct SettingsView: View {
                         .padding(14)
                 }
 
+                // MARK: Data
+                sectionHeader("数据")
+                card {
+                    Button {
+                        Task { await exportAllMessages() }
+                    } label: {
+                        HStack {
+                            Label("导出聊天记录", systemImage: "square.and.arrow.up")
+                                .font(.system(size: 14))
+                                .foregroundStyle(theme.textPrimary)
+                            Spacer()
+                            if isExporting {
+                                ProgressView().tint(theme.primary)
+                            }
+                        }
+                        .padding(14)
+                    }
+                    .disabled(isExporting)
+                }
+
                 // MARK: Notifications
                 sectionHeader("通知")
                 card {
@@ -97,12 +121,48 @@ struct SettingsView: View {
                 sectionHeader("关于")
                 card {
                     infoRow(label: "版本", value: "1.0.0 (MVP)")
+                    cardDivider
+                    infoRow(label: "Build", value: AppBuildInfo.label)
                 }
 
                 Spacer(minLength: 40)
             }
         }
         .background(theme.bg.ignoresSafeArea())
+        .sheet(isPresented: $showShareSheet) {
+            ActivityShareSheet(items: shareItems)
+        }
+        .alert("导出失败", isPresented: exportErrorPresented) {
+            Button("好", role: .cancel) { exportErrorMessage = nil }
+        } message: {
+            Text(exportErrorMessage ?? "")
+        }
+    }
+
+    private var exportErrorPresented: Binding<Bool> {
+        Binding(
+            get: { exportErrorMessage != nil },
+            set: { if !$0 { exportErrorMessage = nil } }
+        )
+    }
+
+    private func exportAllMessages() async {
+        isExporting = true
+        defer { isExporting = false }
+
+        do {
+            let messages = try await ChatRepositoryProvider.make().loadMessages()
+            shareItems = try ChatMessageExporter.makeExportFiles(
+                messages: messages,
+                options: .init(
+                    companionName: companionName,
+                    userID: apiUserID
+                )
+            )
+            showShareSheet = true
+        } catch {
+            exportErrorMessage = error.localizedDescription
+        }
     }
 
     // MARK: - Sheet header

@@ -155,7 +155,7 @@ class InMemorySupabaseService(SupabaseService):
         return {
             m["memory_key"]: m["memory_value"]
             for m in self.list_memories(user_id)
-        }
+        }x
 
     def create_mood_log(self, payload: dict[str, Any]) -> dict[str, Any]:
         row = {

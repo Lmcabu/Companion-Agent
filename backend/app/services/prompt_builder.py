@@ -1,6 +1,7 @@
 """Build system/user prompts from mode, memories, mood, and history."""
 
 import json
+import re
 from typing import Any
 
 MODE_HINTS: dict[str, str] = {
@@ -19,6 +20,49 @@ MODE_MEMORY_KEYS = {
     "coding_helper_mode": "mode.coding_helper_mode",
 }
 
+_PROMPT_INLINE_MEMORY_KEYS = frozenset(
+    {
+        "profile.preferred_address",
+        "profile.preferred_names",
+        "preferred_name",
+        "agent.use_dynamic_name",
+        "tone",
+        "agent.default_style",
+        "avoid",
+        "agent.banned_phrases",
+        "core_topics",
+        "agent.response_length_default",
+        "emotional_support.primary_need",
+        "coding.default_teaching_style",
+        *MODE_MEMORY_KEYS.values(),
+    }
+)
+
+_INSTRUCTION_NAME_RE = re.compile(r'[“"「]([^”"」]+)[”"」]')
+
+
+def _normalize_name_value(value: str) -> str:
+    value = value.strip()
+    if not value:
+        return ""
+    if (
+        len(value) <= 24
+        and "Call the user" not in value
+        and "by default" not in value
+        and "unless she" not in value
+    ):
+        return value
+    match = _INSTRUCTION_NAME_RE.search(value)
+    return match.group(1).strip() if match else ""
+
+
+def memories_for_prompt(memories: dict[str, str]) -> dict[str, str]:
+    return {
+        key: value
+        for key, value in memories.items()
+        if key not in _PROMPT_INLINE_MEMORY_KEYS and value.strip()
+    }
+
 
 def resolve_preferred_names(memories: dict[str, str]) -> list[str]:
     """Returns all preferred names the AI may use. Always has at least one entry.
@@ -35,10 +79,9 @@ def resolve_preferred_names(memories: dict[str, str]) -> list[str]:
         if names:
             return names
 
-    single = (
-        memories.get("profile.preferred_address", "").strip()
-        or memories.get("preferred_name", "").strip()
-    )
+    single = _normalize_name_value(memories.get("profile.preferred_address", ""))
+    if not single:
+        single = memories.get("preferred_name", "").strip()
     return [single] if single else ["老婆"]
 
 
@@ -103,7 +146,12 @@ def build_system_prompt(
     if coding_style_pref and mode == "coding_helper_mode":
         parts.append(f"Coding teaching style: {coding_style_pref}.")
 
-    parts.append(f"memories: {json.dumps(memories, ensure_ascii=False)}")
+    contextual_memories = memories_for_prompt(memories)
+    if contextual_memories:
+        parts.append(
+            "memories: "
+            + json.dumps(contextual_memories, ensure_ascii=False)
+        )
 
     if latest_mood:
         parts.append(
