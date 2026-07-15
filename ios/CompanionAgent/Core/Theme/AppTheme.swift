@@ -19,9 +19,25 @@ enum ThemeOption: String, CaseIterable {
 
     var bg: Color {
         switch self {
-        case .blush: return Color(hex: 0xFFF7F4)
+        case .blush: return Color(hex: 0xF5F0EF)
         case .sage:  return Color(hex: 0xF4F8F6)
         case .ink:   return Color(hex: 0x16141A)
+        }
+    }
+
+    var inputBarBg: Color {
+        switch self {
+        case .blush: return Color(hex: 0xEDE6E4)
+        case .sage:  return Color(hex: 0xEBF0EE)
+        case .ink:   return Color(hex: 0x110F16)
+        }
+    }
+
+    var petalColor: Color {
+        switch self {
+        case .blush: return Color(hex: 0xF0B8C4)
+        case .sage:  return Color(hex: 0xB8D4CC)
+        case .ink:   return Color(hex: 0x4A4465)
         }
     }
 
@@ -34,7 +50,7 @@ enum ThemeOption: String, CaseIterable {
 
     var primary: Color {
         switch self {
-        case .blush: return Color(hex: 0xE8AFA6)
+        case .blush: return Color(hex: 0xE8A4B0)
         case .sage:  return Color(hex: 0x7BB5A0)
         case .ink:   return Color(hex: 0x8B8499)
         }
@@ -42,7 +58,7 @@ enum ThemeOption: String, CaseIterable {
 
     var primaryDeep: Color {
         switch self {
-        case .blush: return Color(hex: 0xC98B81)
+        case .blush: return Color(hex: 0xC97A8A)
         case .sage:  return Color(hex: 0x4A7C6B)
         case .ink:   return Color(hex: 0xC4BFCF)
         }
@@ -50,7 +66,7 @@ enum ThemeOption: String, CaseIterable {
 
     var primaryFaint: Color {
         switch self {
-        case .blush: return Color(hex: 0xFBF0EE)
+        case .blush: return Color(hex: 0xFAF0F2)
         case .sage:  return Color(hex: 0xEAF3EF)
         case .ink:   return Color(hex: 0x201E27)
         }
@@ -58,7 +74,7 @@ enum ThemeOption: String, CaseIterable {
 
     var userBubble: Color {
         switch self {
-        case .blush: return Color(hex: 0xC98B81)
+        case .blush: return Color(hex: 0xC97A8A)
         case .sage:  return Color(hex: 0x4A7C6B)
         case .ink:   return Color(hex: 0x4E4862)
         }
@@ -66,7 +82,7 @@ enum ThemeOption: String, CaseIterable {
 
     var textPrimary: Color {
         switch self {
-        case .blush: return Color(hex: 0x4A3B39)
+        case .blush: return Color(hex: 0x2E2328)
         case .sage:  return Color(hex: 0x2C3D38)
         case .ink:   return Color(hex: 0xEDE9F4)
         }
@@ -74,7 +90,7 @@ enum ThemeOption: String, CaseIterable {
 
     var textMid: Color {
         switch self {
-        case .blush: return Color(hex: 0x8A7270)
+        case .blush: return Color(hex: 0x7A6870)
         case .sage:  return Color(hex: 0x627A72)
         case .ink:   return Color(hex: 0xA49DB8)
         }
@@ -82,7 +98,7 @@ enum ThemeOption: String, CaseIterable {
 
     var textLight: Color {
         switch self {
-        case .blush: return Color(hex: 0xB8A8A6)
+        case .blush: return Color(hex: 0xB0A0A5)
         case .sage:  return Color(hex: 0xA0B5AE)
         case .ink:   return Color(hex: 0x6A6480)
         }
@@ -90,7 +106,7 @@ enum ThemeOption: String, CaseIterable {
 
     var border: Color {
         switch self {
-        case .blush: return Color(hex: 0xE8AFA6).opacity(0.28)
+        case .blush: return Color(hex: 0xC88C9B).opacity(0.18)
         case .sage:  return Color(hex: 0x4A7C6B).opacity(0.22)
         case .ink:   return Color(hex: 0xC8C3D7).opacity(0.15)
         }
@@ -98,7 +114,7 @@ enum ThemeOption: String, CaseIterable {
 
     var borderMid: Color {
         switch self {
-        case .blush: return Color(hex: 0xE8AFA6).opacity(0.45)
+        case .blush: return Color(hex: 0xC88C9B).opacity(0.32)
         case .sage:  return Color(hex: 0x4A7C6B).opacity(0.35)
         case .ink:   return Color(hex: 0xC8C3D7).opacity(0.25)
         }
@@ -136,10 +152,10 @@ struct BubbleShape: Shape {
     func path(in rect: CGRect) -> Path {
         let small: CGFloat = 4
         let r = radius
-        let tl: CGFloat = r
-        let tr: CGFloat = r
-        let br: CGFloat = isUser ? small : r
-        let bl: CGFloat = isUser ? r     : small
+        let tl: CGFloat = isUser ? r     : small
+        let tr: CGFloat = isUser ? small : r
+        let br: CGFloat = r
+        let bl: CGFloat = r
         return UnevenRoundedRectangle(
             topLeadingRadius: tl,
             bottomLeadingRadius: bl,

@@ -16,9 +16,7 @@ def create_memory(
     body: MemoryCreateRequest,
     store: SupabaseService = Depends(get_supabase_service),
 ) -> MemoryResponse:
-    row = store.upsert_memory(
-        body.user_id, body.memory_key, body.memory_value
-    )
+    row = store.upsert_memory(body.user_id, body.memory_key, body.memory_value)
     return row_to_memory(row)
 
 

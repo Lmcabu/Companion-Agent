@@ -28,9 +28,7 @@ class MockOpenAIService(OpenAIService):
             return ["bad"]
         return ["老婆，我在呢。", "今天先好好照顾自己。"]
 
-    def generate_checkin(
-        self, *, system_prompt: str, time_of_day: str
-    ) -> str:
+    def generate_checkin(self, *, system_prompt: str, time_of_day: str) -> str:
         _ = system_prompt
         templates = {
             "morning": "老婆，早安。今天慢慢来就好。",

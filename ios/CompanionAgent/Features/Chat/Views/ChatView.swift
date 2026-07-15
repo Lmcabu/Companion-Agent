@@ -34,7 +34,12 @@ private struct ChatViewContent: View {
                 messageList
                 thinDivider
                 inputBar
+                petalStrip
             }
+
+            PetalRainView(color: theme.petalColor)
+                .frame(height: 100)
+                .allowsHitTesting(false)
 
             if showMenu {
                 Color.black.opacity(0.01)
@@ -97,14 +102,19 @@ private struct ChatViewContent: View {
             Spacer()
 
             VStack(spacing: 3) {
-                Circle()
-                    .fill(theme.primary.opacity(0.35))
-                    .frame(width: 34, height: 34)
-                    .overlay(
-                        Text(String(companionName.prefix(1)))
-                            .font(.system(size: 14, weight: .medium, design: .serif))
-                            .foregroundStyle(theme.primaryDeep)
-                    )
+                ZStack {
+                    Circle().fill(theme.petalColor.opacity(0.45)).frame(width: 42, height: 42)
+                    Circle().fill(theme.primaryFaint).frame(width: 38, height: 38)
+                    Circle()
+                        .fill(LinearGradient(
+                            colors: [theme.primaryFaint, theme.primary],
+                            startPoint: .topLeading, endPoint: .bottomTrailing
+                        ))
+                        .frame(width: 32, height: 32)
+                    Text(String(companionName.prefix(1)))
+                        .font(.system(size: 13, weight: .medium, design: .serif))
+                        .foregroundStyle(theme.primaryDeep)
+                }
 
                 HStack(spacing: 4) {
                     Text(companionName)
@@ -224,7 +234,12 @@ private struct ChatViewContent: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 14)
             }
-            .background(theme.bg)
+            .background(
+                ZStack {
+                    theme.bg
+                    chatTexture
+                }
+            )
             .onChange(of: viewModel.messages) { _, newMessages in
                 if let lastID = newMessages.last?.id {
                     withAnimation {
@@ -315,7 +330,76 @@ private struct ChatViewContent: View {
             .padding(.horizontal, 13)
             .padding(.top, 9)
             .padding(.bottom, 10)
-            .background(theme.bg)
+            .background(theme.inputBarBg)
+        }
+    }
+    // MARK: - Sakura decorations
+
+    private var chatTexture: some View {
+        let primary = theme.primary
+        return Canvas { context, size in
+            let spots: [(x: Double, y: Double, w: Double, h: Double, a: Double)] = [
+                (0.15, 0.20, 6, 4, 0.22), (0.70, 0.08, 5, 3, 0.18),
+                (0.85, 0.35, 7, 5, 0.15), (0.30, 0.55, 4, 3, 0.13),
+                (0.55, 0.80, 6, 4, 0.10), (0.90, 0.65, 5, 3, 0.12),
+                (0.45, 0.42, 4, 3, 0.09), (0.10, 0.70, 6, 4, 0.10),
+                (0.60, 0.25, 5, 3, 0.14), (0.25, 0.88, 4, 3, 0.09),
+            ]
+            for s in spots {
+                let rect = CGRect(x: s.x * size.width - s.w/2, y: s.y * size.height - s.h/2,
+                                  width: s.w, height: s.h)
+                context.fill(Path(ellipseIn: rect), with: .color(primary.opacity(s.a)))
+            }
+        }
+    }
+
+    private var petalStrip: some View {
+        LinearGradient(
+            stops: [
+                .init(color: theme.primaryFaint,  location: 0),
+                .init(color: theme.primary,        location: 0.35),
+                .init(color: theme.petalColor,     location: 0.65),
+                .init(color: theme.primaryFaint,   location: 1),
+            ],
+            startPoint: .leading, endPoint: .trailing
+        )
+        .frame(height: 4)
+        .opacity(0.55)
+    }
+}
+
+private struct PetalRainView: View {
+    let color: Color
+
+    private static let config: [(x: Double, size: Double, dur: Double, delay: Double, rot0: Double)] = [
+        (0.08, 5.0, 3.5, 0.0, 0),   (0.18, 4.0, 4.2, 0.8, 45),
+        (0.32, 6.0, 5.0, 1.5, 90),  (0.45, 4.0, 3.8, 2.3, 135),
+        (0.55, 7.0, 4.7, 0.3, 20),  (0.65, 5.0, 5.5, 1.0, 60),
+        (0.72, 4.0, 3.2, 2.8, 200), (0.82, 6.0, 4.0, 0.5, 270),
+        (0.90, 5.0, 5.2, 1.8, 150), (0.15, 7.0, 4.5, 3.2, 30),
+        (0.38, 4.0, 3.7, 0.2, 110), (0.60, 5.0, 4.9, 1.2, 240),
+    ]
+
+    var body: some View {
+        TimelineView(.animation) { tl in
+            Canvas { context, size in
+                let t = tl.date.timeIntervalSinceReferenceDate
+                for p in Self.config {
+                    let progress = ((t + p.delay).truncatingRemainder(dividingBy: p.dur)) / p.dur
+                    let y  = CGFloat(progress) * (size.height + 24) - 12
+                    let x  = CGFloat(p.x) * size.width
+                    let rot = CGFloat((p.rot0 + progress * 180) * .pi / 180)
+                    let alpha = progress < 0.1 ? progress / 0.1
+                                : progress > 0.85 ? (1.0 - progress) / 0.15
+                                : 0.55
+                    let w = CGFloat(p.size), h = w * 0.7
+                    let transform = CGAffineTransform(rotationAngle: rot)
+                        .concatenating(CGAffineTransform(translationX: x, y: y))
+                    let ellipse = Path(ellipseIn: CGRect(x: -w/2, y: -h/2, width: w, height: h))
+                        .applying(transform)
+                    context.fill(ellipse, with: .color(color.opacity(alpha)))
+                }
+            }
         }
     }
 }

@@ -1,6 +1,6 @@
 """Persistence: in-memory for dev/tests; Supabase when env is configured."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from functools import lru_cache
 from typing import Any
 from uuid import UUID, uuid4
@@ -85,7 +85,9 @@ class SupabaseService:
     def list_messages(self, user_id: str) -> list[dict[str, Any]]:
         raise NotImplementedError
 
-    def save_assistant_message(self, user_id: str, content: str, mode: str) -> dict[str, Any]:
+    def save_assistant_message(
+        self, user_id: str, content: str, mode: str
+    ) -> dict[str, Any]:
         raise NotImplementedError
 
     def schedule_proactive_message(
@@ -130,7 +132,7 @@ class InMemorySupabaseService(SupabaseService):
         self, user_id: str, memory_key: str, memory_value: str
     ) -> dict[str, Any]:
         self._user_ids.add(user_id)
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         key = (user_id, memory_key)
         row = {
             "id": uuid4(),
@@ -147,15 +149,10 @@ class InMemorySupabaseService(SupabaseService):
         return row
 
     def list_memories(self, user_id: str) -> list[dict[str, Any]]:
-        return [
-            v for (uid, _), v in self._memories.items() if uid == user_id
-        ]
+        return [v for (uid, _), v in self._memories.items() if uid == user_id]
 
     def memories_as_map(self, user_id: str) -> dict[str, str]:
-        return {
-            m["memory_key"]: m["memory_value"]
-            for m in self.list_memories(user_id)
-        }x
+        return {m["memory_key"]: m["memory_value"] for m in self.list_memories(user_id)}
 
     def create_mood_log(self, payload: dict[str, Any]) -> dict[str, Any]:
         row = {
@@ -165,7 +162,7 @@ class InMemorySupabaseService(SupabaseService):
             "anxiety_source": payload["anxiety_source"],
             "desired_support": payload["desired_support"],
             "note": payload.get("note"),
-            "created_at": datetime.now(timezone.utc),
+            "created_at": datetime.now(UTC),
         }
         self._mood_logs.setdefault(payload["user_id"], []).append(row)
         return row
@@ -199,7 +196,7 @@ class InMemorySupabaseService(SupabaseService):
         bubbles: list[str],
         mode: str,
     ) -> dict[str, Any]:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         user_row = {
             "id": uuid4(),
             "user_id": UUID(user_id),
@@ -225,9 +222,11 @@ class InMemorySupabaseService(SupabaseService):
     def list_messages(self, user_id: str) -> list[dict[str, Any]]:
         return list(self._messages.get(user_id, []))
 
-    def save_assistant_message(self, user_id: str, content: str, mode: str) -> dict[str, Any]:
+    def save_assistant_message(
+        self, user_id: str, content: str, mode: str
+    ) -> dict[str, Any]:
         self._user_ids.add(user_id)
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         row = {
             "id": uuid4(),
             "user_id": UUID(user_id),
@@ -249,6 +248,7 @@ class InMemorySupabaseService(SupabaseService):
         context: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         import json as _json
+
         self._user_ids.add(user_id)
         row = {
             "id": str(uuid4()),
@@ -258,15 +258,16 @@ class InMemorySupabaseService(SupabaseService):
             "content": _json.dumps(bubbles, ensure_ascii=False),
             "context": context or {},
             "status": "pending",
-            "created_at": datetime.now(timezone.utc),
+            "created_at": datetime.now(UTC),
         }
         self._scheduled.append(row)
         return row
 
     def get_pending_proactive_messages(self, user_id: str) -> list[dict[str, Any]]:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         return [
-            r for r in self._scheduled
+            r
+            for r in self._scheduled
             if r["user_id"] == user_id
             and r["status"] == "pending"
             and r["scheduled_for"] <= now
@@ -282,12 +283,17 @@ class InMemorySupabaseService(SupabaseService):
         return max((m["created_at"] for m in msgs), default=None)
 
     def get_last_proactive_time(self, user_id: str) -> datetime | None:
-        sent = [r for r in self._scheduled if r["user_id"] == user_id and r["status"] == "sent"]
+        sent = [
+            r
+            for r in self._scheduled
+            if r["user_id"] == user_id and r["status"] == "sent"
+        ]
         return max((r["created_at"] for r in sent), default=None)
 
     def has_pending_mood_followup(self, user_id: str) -> bool:
         return any(
-            r for r in self._scheduled
+            r
+            for r in self._scheduled
             if r["user_id"] == user_id
             and r["trigger_type"] == "mood_followup"
             and r["status"] == "pending"
@@ -323,7 +329,7 @@ class SupabasePersistence(SupabaseService):
         self, user_id: str, memory_key: str, memory_value: str
     ) -> dict[str, Any]:
         self._ensure_user(user_id)
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         existing = (
             self._client.table("memories")
             .select("id, created_at")
@@ -385,7 +391,7 @@ class SupabasePersistence(SupabaseService):
     def create_mood_log(self, payload: dict[str, Any]) -> dict[str, Any]:
         self._ensure_user(payload["user_id"])
         new_id = str(uuid4())
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         row = {
             "id": new_id,
             "user_id": payload["user_id"],
@@ -445,7 +451,7 @@ class SupabasePersistence(SupabaseService):
         mode: str,
     ) -> dict[str, Any]:
         self._ensure_user(user_id)
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         user_msg_id = str(uuid4())
         self._client.table("messages").insert(
             {
@@ -498,14 +504,30 @@ class SupabasePersistence(SupabaseService):
             for r in result.data or []
         ]
 
-    def save_assistant_message(self, user_id: str, content: str, mode: str) -> dict[str, Any]:
+    def save_assistant_message(
+        self, user_id: str, content: str, mode: str
+    ) -> dict[str, Any]:
         self._ensure_user(user_id)
         msg_id = str(uuid4())
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         self._client.table("messages").insert(
-            {"id": msg_id, "user_id": user_id, "role": "assistant", "content": content, "mode": mode, "created_at": now}
+            {
+                "id": msg_id,
+                "user_id": user_id,
+                "role": "assistant",
+                "content": content,
+                "mode": mode,
+                "created_at": now,
+            }
         ).execute()
-        return {"id": UUID(msg_id), "user_id": UUID(user_id), "role": "assistant", "content": content, "mode": mode, "created_at": _parse_ts(now)}
+        return {
+            "id": UUID(msg_id),
+            "user_id": UUID(user_id),
+            "role": "assistant",
+            "content": content,
+            "mode": mode,
+            "created_at": _parse_ts(now),
+        }
 
     def schedule_proactive_message(
         self,
@@ -517,23 +539,31 @@ class SupabasePersistence(SupabaseService):
         context: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         import json as _json
+
         self._ensure_user(user_id)
         row_id = str(uuid4())
-        now = datetime.now(timezone.utc).isoformat()
-        self._client.table("scheduled_messages").insert({
+        now = datetime.now(UTC).isoformat()
+        self._client.table("scheduled_messages").insert(
+            {
+                "id": row_id,
+                "user_id": user_id,
+                "scheduled_for": scheduled_for.isoformat(),
+                "trigger_type": trigger_type,
+                "content": _json.dumps(bubbles, ensure_ascii=False),
+                "context": context or {},
+                "status": "pending",
+                "created_at": now,
+            }
+        ).execute()
+        return {
             "id": row_id,
             "user_id": user_id,
-            "scheduled_for": scheduled_for.isoformat(),
             "trigger_type": trigger_type,
-            "content": _json.dumps(bubbles, ensure_ascii=False),
-            "context": context or {},
-            "status": "pending",
-            "created_at": now,
-        }).execute()
-        return {"id": row_id, "user_id": user_id, "trigger_type": trigger_type, "scheduled_for": scheduled_for}
+            "scheduled_for": scheduled_for,
+        }
 
     def get_pending_proactive_messages(self, user_id: str) -> list[dict[str, Any]]:
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         result = (
             self._client.table("scheduled_messages")
             .select("id, trigger_type, content, scheduled_for")
@@ -547,7 +577,9 @@ class SupabasePersistence(SupabaseService):
 
     def mark_proactive_messages_sent(self, message_ids: list[str]) -> None:
         for msg_id in message_ids:
-            self._client.table("scheduled_messages").update({"status": "sent"}).eq("id", msg_id).execute()
+            self._client.table("scheduled_messages").update({"status": "sent"}).eq(
+                "id", msg_id
+            ).execute()
 
     def get_last_user_message_time(self, user_id: str) -> datetime | None:
         result = (
@@ -596,11 +628,11 @@ class SupabasePersistence(SupabaseService):
 
 def _parse_ts(value: str | datetime) -> datetime:
     if isinstance(value, datetime):
-        return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+        return value if value.tzinfo else value.replace(tzinfo=UTC)
     normalized = value.replace("Z", "+00:00")
     parsed = datetime.fromisoformat(normalized)
     if parsed.tzinfo is None:
-        return parsed.replace(tzinfo=timezone.utc)
+        return parsed.replace(tzinfo=UTC)
     return parsed
 
 

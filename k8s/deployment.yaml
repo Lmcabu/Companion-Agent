@@ -1,0 +1,36 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: companion-agent-backend
+  namespace: companion
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: companion-agent-backend
+  template:
+    metadata:
+      labels:
+        app: companion-agent-backend
+    spec:
+      containers:
+        - name: companion-agent-backend
+          image: companion-agent-backend:latest
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - secretRef:
+                name: companion-secrets
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 20

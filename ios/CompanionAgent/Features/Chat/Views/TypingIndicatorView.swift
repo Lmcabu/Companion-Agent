@@ -10,7 +10,7 @@ struct TypingIndicatorView: View {
         HStack(spacing: 5) {
             ForEach(0..<3, id: \.self) { i in
                 Circle()
-                    .fill(theme.textMid.opacity(0.75))
+                    .fill(theme.primary)
                     .frame(width: 7, height: 7)
                     .offset(y: animating ? -5 : 0)
                     .animation(

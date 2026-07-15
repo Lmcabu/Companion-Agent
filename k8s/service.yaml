@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: companion-agent-backend-service
+  namespace: companion
+spec:
+  type: ClusterIP
+  selector:
+    app: companion-agent-backend
+  ports:
+    - port: 80
+      targetPort: 8080

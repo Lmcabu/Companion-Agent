@@ -7,15 +7,11 @@ from app.services.supabase_service import SupabasePersistence
 
 pytestmark = pytest.mark.integration
 
-DEV_USER_ID = os.getenv(
-    "DEV_USER_ID", "00000000-0000-4000-8000-000000000001"
-)
+DEV_USER_ID = os.getenv("DEV_USER_ID", "00000000-0000-4000-8000-000000000001")
 
 
 def _supabase_configured() -> bool:
-    return bool(
-        os.getenv("SUPABASE_URL") and os.getenv("SUPABASE_SERVICE_ROLE_KEY")
-    )
+    return bool(os.getenv("SUPABASE_URL") and os.getenv("SUPABASE_SERVICE_ROLE_KEY"))
 
 
 @pytest.fixture

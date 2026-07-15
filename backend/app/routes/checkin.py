@@ -71,13 +71,17 @@ def get_pending_checkins(
 
         # Persist each bubble to chat history at delivery time
         for bubble in bubbles:
-            store.save_assistant_message(user_id=user_id, content=bubble, mode="normal_mode")
+            store.save_assistant_message(
+                user_id=user_id, content=bubble, mode="normal_mode"
+            )
 
-        items.append(PendingMessageItem(
-            id=str(row["id"]),
-            trigger_type=row["trigger_type"],
-            bubbles=bubbles,
-        ))
+        items.append(
+            PendingMessageItem(
+                id=str(row["id"]),
+                trigger_type=row["trigger_type"],
+                bubbles=bubbles,
+            )
+        )
         sent_ids.append(str(row["id"]))
 
     store.mark_proactive_messages_sent(sent_ids)

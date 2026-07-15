@@ -141,9 +141,13 @@ class OpenAIService:
     ) -> list[str]:
         """Generate 1-3 proactive bubbles for a given trigger."""
         preferred = resolve_preferred_name(memories)
-        variants = PROACTIVE_VARIANTS.get(trigger_type, PROACTIVE_VARIANTS["random_caring"])
+        variants = PROACTIVE_VARIANTS.get(
+            trigger_type, PROACTIVE_VARIANTS["random_caring"]
+        )
         template = random.choice(variants)
-        note_ctx = f" She mentioned: '{context['note']}'." if context.get("note") else ""
+        note_ctx = (
+            f" She mentioned: '{context['note']}'." if context.get("note") else ""
+        )
         instruction = template.format(
             hours=context.get("hours", ""),
             mood_score=context.get("mood_score", ""),
@@ -200,12 +204,8 @@ class OpenAIService:
             pass
         return [self._sanitize_reply(raw, memories, ensure_preferred_name=True)]
 
-    def generate_checkin(
-        self, *, system_prompt: str, time_of_day: str
-    ) -> str:
-        instruction = CHECKIN_PROMPTS.get(
-            time_of_day, "Write a brief caring check-in."
-        )
+    def generate_checkin(self, *, system_prompt: str, time_of_day: str) -> str:
+        instruction = CHECKIN_PROMPTS.get(time_of_day, "Write a brief caring check-in.")
         client = self._get_client()
         response = client.chat.completions.create(
             model=self._model,

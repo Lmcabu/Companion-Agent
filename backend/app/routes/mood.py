@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
@@ -32,9 +32,11 @@ def create_mood(
     )
 
     # Schedule a gentle follow-up for low mood scores
-    if body.mood_score <= LOW_MOOD_THRESHOLD and not store.has_pending_mood_followup(body.user_id):
+    if body.mood_score <= LOW_MOOD_THRESHOLD and not store.has_pending_mood_followup(
+        body.user_id
+    ):
         context = {"mood_score": body.mood_score, "note": body.note or ""}
-        followup_time = datetime.now(timezone.utc) + timedelta(hours=FOLLOWUP_DELAY_HOURS)
+        followup_time = datetime.now(UTC) + timedelta(hours=FOLLOWUP_DELAY_HOURS)
         try:
             memories = store.memories_as_map(body.user_id)
             latest_mood = store.get_latest_mood(body.user_id)

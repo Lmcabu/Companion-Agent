@@ -2,7 +2,7 @@
 
 import logging
 import random
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime
 
 log = logging.getLogger(__name__)
 
@@ -13,7 +13,10 @@ _scheduler = None
 # Generation helpers
 # ---------------------------------------------------------------------------
 
-def _generate_and_schedule(user_id: str, trigger_type: str, context: dict | None = None) -> None:
+
+def _generate_and_schedule(
+    user_id: str, trigger_type: str, context: dict | None = None
+) -> None:
     from app.services.openai_service import OpenAIService
     from app.services.supabase_service import get_supabase_service
 
@@ -32,25 +35,34 @@ def _generate_and_schedule(user_id: str, trigger_type: str, context: dict | None
             latest_mood=latest_mood,
         )
     except Exception:
-        log.exception("proactive generation failed user=%s trigger=%s", user_id, trigger_type)
+        log.exception(
+            "proactive generation failed user=%s trigger=%s", user_id, trigger_type
+        )
         return
 
     store.schedule_proactive_message(
         user_id=user_id,
-        scheduled_for=datetime.now(timezone.utc),
+        scheduled_for=datetime.now(UTC),
         trigger_type=trigger_type,
         bubbles=bubbles,
         context=context,
     )
-    log.info("scheduled proactive message user=%s trigger=%s bubbles=%d", user_id, trigger_type, len(bubbles))
+    log.info(
+        "scheduled proactive message user=%s trigger=%s bubbles=%d",
+        user_id,
+        trigger_type,
+        len(bubbles),
+    )
 
 
 # ---------------------------------------------------------------------------
 # Scheduler jobs
 # ---------------------------------------------------------------------------
 
+
 def _run_scheduled(trigger_type: str) -> None:
     from app.services.supabase_service import get_supabase_service
+
     try:
         store = get_supabase_service()
         for user_id in store.list_all_user_ids():
@@ -62,9 +74,10 @@ def _run_scheduled(trigger_type: str) -> None:
 def _check_silence() -> None:
     """Send a nudge to users silent for 24+ hours (at most once per 20h)."""
     from app.services.supabase_service import get_supabase_service
+
     try:
         store = get_supabase_service()
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         for user_id in store.list_all_user_ids():
             last_msg = store.get_last_user_message_time(user_id)
             if last_msg is None:
@@ -85,6 +98,7 @@ def _maybe_random_caring() -> None:
     if random.random() > 0.30:
         return
     from app.services.supabase_service import get_supabase_service
+
     try:
         store = get_supabase_service()
         for user_id in store.list_all_user_ids():
@@ -97,6 +111,7 @@ def _maybe_random_caring() -> None:
 # Lifecycle
 # ---------------------------------------------------------------------------
 
+
 def start_scheduler(tz: str = "America/New_York") -> None:
     global _scheduler
     try:
@@ -108,11 +123,30 @@ def start_scheduler(tz: str = "America/New_York") -> None:
         return
 
     _scheduler = BackgroundScheduler(timezone=tz)
-    _scheduler.add_job(_run_scheduled, CronTrigger(hour=8, minute=30, timezone=tz), args=["morning"], id="morning")
-    _scheduler.add_job(_run_scheduled, CronTrigger(hour=12, minute=15, timezone=tz), args=["afternoon"], id="afternoon")
-    _scheduler.add_job(_run_scheduled, CronTrigger(hour=21, minute=30, timezone=tz), args=["night"], id="night")
+    _scheduler.add_job(
+        _run_scheduled,
+        CronTrigger(hour=8, minute=30, timezone=tz),
+        args=["morning"],
+        id="morning",
+    )
+    _scheduler.add_job(
+        _run_scheduled,
+        CronTrigger(hour=12, minute=15, timezone=tz),
+        args=["afternoon"],
+        id="afternoon",
+    )
+    _scheduler.add_job(
+        _run_scheduled,
+        CronTrigger(hour=21, minute=30, timezone=tz),
+        args=["night"],
+        id="night",
+    )
     _scheduler.add_job(_check_silence, IntervalTrigger(hours=1), id="silence_check")
-    _scheduler.add_job(_maybe_random_caring, CronTrigger(hour=14, minute=0, timezone=tz), id="random_caring")
+    _scheduler.add_job(
+        _maybe_random_caring,
+        CronTrigger(hour=14, minute=0, timezone=tz),
+        id="random_caring",
+    )
     _scheduler.start()
     log.info("proactive scheduler started tz=%s", tz)
 

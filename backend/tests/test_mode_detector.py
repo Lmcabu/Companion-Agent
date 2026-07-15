@@ -23,4 +23,6 @@ def test_detect_normal_mode():
 
 def test_fallback_routes_to_coding_not_anxious():
     # "fallback" is a coding term and must not trigger anxious_mode
-    assert detect_mode("what's a good fallback for this API call?") == "coding_helper_mode"
+    assert (
+        detect_mode("what's a good fallback for this API call?") == "coding_helper_mode"
+    )

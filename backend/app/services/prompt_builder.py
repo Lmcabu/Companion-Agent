@@ -148,10 +148,7 @@ def build_system_prompt(
 
     contextual_memories = memories_for_prompt(memories)
     if contextual_memories:
-        parts.append(
-            "memories: "
-            + json.dumps(contextual_memories, ensure_ascii=False)
-        )
+        parts.append("memories: " + json.dumps(contextual_memories, ensure_ascii=False))
 
     if latest_mood:
         parts.append(
@@ -172,9 +169,7 @@ def build_system_prompt(
             {"role": m.get("role"), "content": m.get("content")}
             for m in recent_messages[-20:]
         ]
-        parts.append(
-            "recent_messages: " + json.dumps(history, ensure_ascii=False)
-        )
+        parts.append("recent_messages: " + json.dumps(history, ensure_ascii=False))
 
     parts.append(
         "Reply as a JSON array of 1–3 short text messages, like how a caring person texts — "
