@@ -125,3 +125,27 @@ def test_coding_style_only_in_coding_mode():
     # The labeled instruction should only appear in coding mode
     assert "Coding teaching style: 先给答案" in prompt_coding
     assert "Coding teaching style: 先给答案" not in prompt_normal
+
+
+def test_guide_hits_injected_with_crisis_safety_mode():
+    prompt = build_system_prompt(
+        mode="anxious_mode",
+        memories={"preferred_name": "老婆"},
+        latest_mood=None,
+        safety_mode="crisis",
+        guide_hits=[
+            {
+                "title": "988 Lifeline",
+                "source_id": "samhsa_988",
+                "canonical_url": "https://988lifeline.org/",
+                "intended_use": "crisis_reference",
+                "content": "If you need emotional support, reach out to 988.",
+            }
+        ],
+    )
+    assert "companion_guide_evidence" in prompt
+    assert "safety_mode: crisis" in prompt
+    assert "samhsa_988" in prompt
+    assert (
+        "do not romanticize" in prompt.lower() or "Prioritize real-world help" in prompt
+    )

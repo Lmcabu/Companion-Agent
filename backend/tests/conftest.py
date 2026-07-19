@@ -2,8 +2,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import get_settings
-from app.deps import get_openai_service, get_supabase_service
+from app.deps import get_guide_retriever, get_openai_service, get_supabase_service
 from app.main import app
+from app.services.guide_retrieval import NullGuideRetriever
 from app.services.openai_service import OpenAIService
 from app.services.supabase_service import InMemorySupabaseService
 
@@ -22,8 +23,10 @@ class MockOpenAIService(OpenAIService):
         memories: dict[str, str],
         latest_mood: dict | None,
         recent_messages: list | None = None,
+        guide_hits: list | None = None,
+        safety_mode: str | None = None,
     ) -> list[str]:
-        _ = (mode, memories, latest_mood, recent_messages)
+        _ = (mode, memories, latest_mood, recent_messages, guide_hits, safety_mode)
         if "作为一个AI" in user_message:
             return ["bad"]
         return ["老婆，我在呢。", "今天先好好照顾自己。"]
@@ -57,6 +60,7 @@ def mock_openai() -> MockOpenAIService:
 def client(memory_store: InMemorySupabaseService, mock_openai: MockOpenAIService):
     app.dependency_overrides[get_supabase_service] = lambda: memory_store
     app.dependency_overrides[get_openai_service] = lambda: mock_openai
+    app.dependency_overrides[get_guide_retriever] = lambda: NullGuideRetriever()
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()

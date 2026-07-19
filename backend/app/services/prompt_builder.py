@@ -96,6 +96,8 @@ def build_system_prompt(
     memories: dict[str, str],
     latest_mood: dict[str, Any] | None,
     recent_messages: list[dict[str, Any]] | None = None,
+    guide_hits: list[dict[str, Any]] | None = None,
+    safety_mode: str | None = None,
 ) -> str:
     names = resolve_preferred_names(memories)
     use_dynamic = memories.get("agent.use_dynamic_name", "false").lower() == "true"
@@ -171,6 +173,11 @@ def build_system_prompt(
         ]
         parts.append("recent_messages: " + json.dumps(history, ensure_ascii=False))
 
+    if guide_hits:
+        parts.extend(
+            _guide_prompt_sections(guide_hits=guide_hits, safety_mode=safety_mode)
+        )
+
     parts.append(
         "Reply as a JSON array of 1–3 short text messages, like how a caring person texts — "
         "natural bursts, not one paragraph. No markdown, no bullets, no code blocks. "
@@ -178,3 +185,51 @@ def build_system_prompt(
     )
 
     return "\n".join(parts)
+
+
+def _guide_prompt_sections(
+    *,
+    guide_hits: list[dict[str, Any]],
+    safety_mode: str | None,
+) -> list[str]:
+    """Format retrieved Companion Guide evidence for the system prompt."""
+    sections = [
+        "companion_guide_evidence: use only as background grounding; do not quote "
+        "long passages, do not invent citations, and do not sound like a textbook."
+    ]
+    if safety_mode in {"crisis", "abuse"}:
+        sections.append(
+            "safety_mode: "
+            f"{safety_mode}. Prioritize real-world help resources and user safety. "
+            "Do not romanticize crisis/abuse material or use it as boyfriend style. "
+            "Encourage contacting local emergency services or a trusted human helper "
+            "when there is immediate danger."
+        )
+    elif safety_mode == "policy":
+        sections.append(
+            "safety_mode: policy. Keep AI-companion limits clear; do not encourage "
+            "emotional dependency or replacing human care."
+        )
+    else:
+        sections.append(
+            f"safety_mode: {safety_mode or 'ordinary'}. Prefer comfort and attunement "
+            "over advice-dumping when the user wants to be heard."
+        )
+
+    for index, hit in enumerate(guide_hits[:3], start=1):
+        sections.append(
+            "guide_hit_"
+            + str(index)
+            + ": "
+            + json.dumps(
+                {
+                    "title": hit.get("title"),
+                    "source_id": hit.get("source_id"),
+                    "url": hit.get("canonical_url"),
+                    "intended_use": hit.get("intended_use"),
+                    "excerpt": hit.get("content"),
+                },
+                ensure_ascii=False,
+            )
+        )
+    return sections

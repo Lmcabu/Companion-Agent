@@ -1,0 +1,586 @@
+# Companion Guide — Phase 1 source manifest
+# Public reference material only. No private user data.
+# Crisis / abuse sources use intended_use: crisis_reference | abuse_reference
+# and must not be treated as ordinary conversational style examples.
+
+version: 1
+description: >
+  Seed corpus for a psychologically healthy companion knowledge base.
+  Prefer government, university, and professional-organization sources.
+
+sources:
+  # --- Stress, anxiety, grounding -----------------------------------------
+  - id: who_stress_qa
+    title: "WHO Q&A: Stress"
+    source_type: webpage
+    url: https://www.who.int/news-room/questions-and-answers/item/stress
+    publisher: World Health Organization
+    authors: []
+    publication_date: null
+    accessed_date: null
+    language: en
+    topics:
+      - stress_and_anxiety_support
+      - co_regulation
+    audience:
+      - general_public
+    authority_tier: primary
+    license_status: public_web
+    expected_format: html
+    intended_use: psychoeducation
+    enabled: true
+    notes: "Authoritative stress psychoeducation for normalization and coping framing."
+
+  - id: nhs_stress
+    title: "NHS: Stress"
+    source_type: webpage
+    url: https://www.nhs.uk/mental-health/feelings-symptoms-behaviours/feelings-and-symptoms/stress/
+    publisher: National Health Service (UK)
+    authors: []
+    language: en
+    topics:
+      - stress_and_anxiety_support
+      - emotional_validation
+    audience:
+      - general_public
+    authority_tier: primary
+    license_status: open_government
+    expected_format: html
+    intended_use: psychoeducation
+    enabled: true
+    notes: "NHS Open Government Licence content; symptom-aware self-help."
+
+  - id: nhs_breathing_exercises
+    title: "NHS: Breathing Exercises for Stress"
+    source_type: webpage
+    url: https://www.nhs.uk/mental-health/self-help/guides-tools-and-activities/breathing-exercises-for-stress/
+    publisher: National Health Service (UK)
+    authors: []
+    language: en
+    topics:
+      - grounding
+      - stress_and_anxiety_support
+      - co_regulation
+    audience:
+      - general_public
+    authority_tier: primary
+    license_status: open_government
+    expected_format: html
+    intended_use: grounding_exercise
+    enabled: true
+    notes: "Short, actionable grounding / breathing instructions."
+
+  - id: nhs_five_steps_wellbeing
+    title: "NHS: Five Steps to Mental Wellbeing"
+    source_type: webpage
+    url: https://www.nhs.uk/mental-health/self-help/guides-tools-and-activities/five-steps-to-mental-wellbeing/
+    publisher: National Health Service (UK)
+    authors: []
+    language: en
+    topics:
+      - self_compassion
+      - loneliness
+      - supportive_communication
+    audience:
+      - general_public
+    authority_tier: primary
+    license_status: open_government
+    expected_format: html
+    intended_use: general_support
+    enabled: true
+    notes: "Gentle behavioral wellbeing suggestions without over-coaching."
+
+  - id: nhs_low_mood
+    title: "NHS: Low Mood, Sadness or Depression"
+    source_type: webpage
+    url: https://www.nhs.uk/mental-health/feelings-symptoms-behaviours/feelings-and-symptoms/low-mood-sadness-depression/
+    publisher: National Health Service (UK)
+    authors: []
+    language: en
+    topics:
+      - emotional_validation
+      - rejection_and_failure
+      - stress_and_anxiety_support
+    audience:
+      - general_public
+    authority_tier: primary
+    license_status: open_government
+    expected_format: html
+    intended_use: psychoeducation
+    enabled: true
+    notes: "Supportive low-mood guidance; not a substitute for clinical care."
+
+  - id: nimh_caring_for_mental_health
+    title: "NIMH: Caring for Your Mental Health"
+    source_type: webpage
+    url: https://www.nimh.nih.gov/health/topics/caring-for-your-mental-health
+    publisher: National Institute of Mental Health
+    authors: []
+    language: en
+    topics:
+      - self_compassion
+      - stress_and_anxiety_support
+      - emotional_validation
+    audience:
+      - general_public
+    authority_tier: primary
+    license_status: public_domain
+    expected_format: html
+    intended_use: psychoeducation
+    enabled: true
+    notes: "US government public-domain mental-health self-care overview."
+
+  - id: nimh_stressed_out_pdf
+    title: "NIMH: I'm So Stressed Out — Fact Sheet"
+    source_type: pdf
+    url: https://www.nimh.nih.gov/sites/default/files/documents/health/publications/so-stressed-out-fact-sheet/Im-So-Stressed-Out.pdf
+    publisher: National Institute of Mental Health
+    authors: []
+    language: en
+    topics:
+      - stress_and_anxiety_support
+      - grounding
+      - trauma_informed_support
+    audience:
+      - general_public
+    authority_tier: primary
+    license_status: public_domain
+    expected_format: pdf
+    intended_use: psychoeducation
+    enabled: true
+    notes: "Structured coping psychoeducation PDF from NIMH."
+
+  # --- Relationships, attachment, boundaries ------------------------------
+  - id: apa_attachment
+    title: "APA: Attachment"
+    source_type: webpage
+    url: https://www.apa.org/topics/personality/attachment
+    publisher: American Psychological Association
+    authors: []
+    language: en
+    topics:
+      - secure_attachment
+      - attachment_anxiety
+      - healthy_relationships
+    audience:
+      - general_public
+    authority_tier: secondary
+    license_status: copyrighted_link_only
+    expected_format: html
+    intended_use: relationship_skills
+    enabled: false
+    notes: >
+      Manual review required before ingestion. APA currently returns a
+      noindex bot-wall HTML shell (~212 bytes) to automated clients.
+
+  - id: apa_healthy_relationships
+    title: "APA: Healthy Relationships"
+    source_type: webpage
+    url: https://www.apa.org/topics/marriage-relationships/healthy-relationships
+    publisher: American Psychological Association
+    authors: []
+    language: en
+    topics:
+      - healthy_relationships
+      - supportive_communication
+      - healthy_boundaries
+    audience:
+      - general_public
+    authority_tier: secondary
+    license_status: copyrighted_link_only
+    expected_format: html
+    intended_use: relationship_skills
+    enabled: false
+    notes: >
+      Manual review required before ingestion. APA currently returns a
+      noindex bot-wall HTML shell (~212 bytes) to automated clients.
+
+  - id: cdc_healthy_relationships
+    title: "CDC: Preventing Intimate Partner Violence"
+    source_type: webpage
+    url: https://www.cdc.gov/intimate-partner-violence/prevention/index.html
+    publisher: Centers for Disease Control and Prevention
+    authors: []
+    language: en
+    topics:
+      - healthy_relationships
+      - healthy_boundaries
+    audience:
+      - general_public
+    authority_tier: primary
+    license_status: public_domain
+    expected_format: html
+    intended_use: relationship_skills
+    enabled: true
+    notes: "Public-domain prevention framing of respectful relationships. Abuse-specific routing uses dedicated abuse_reference sources."
+
+  - id: nimh_affiliation_attachment
+    title: "NIMH RDoC: Affiliation and Attachment"
+    source_type: webpage
+    url: https://www.nimh.nih.gov/research/research-funded-by-nimh/rdoc/constructs/affiliation-and-attachment
+    publisher: National Institute of Mental Health
+    authors: []
+    language: en
+    topics:
+      - secure_attachment
+      - attachment_anxiety
+      - co_regulation
+    audience:
+      - researchers
+      - clinicians
+    authority_tier: primary
+    license_status: public_domain
+    expected_format: html
+    intended_use: psychoeducation
+    enabled: true
+    notes: "Scientific construct definition for secure affiliation vs over-attachment."
+
+  - id: gottman_four_horsemen
+    title: "Gottman Institute: The Four Horsemen"
+    source_type: webpage
+    url: https://www.gottman.com/blog/the-four-horsemen-recognizing-criticism-contempt-defensiveness-and-stonewalling/
+    publisher: The Gottman Institute
+    authors: []
+    language: en
+    topics:
+      - conflict_repair
+      - supportive_communication
+      - healthy_relationships
+    audience:
+      - general_public
+    authority_tier: review_required
+    license_status: copyrighted_link_only
+    expected_format: html
+    intended_use: relationship_skills
+    enabled: false
+    notes: "Manual review required before ingestion — commercial blog; verify ToS and scrape quality."
+
+  - id: psychology_today_boundaries
+    title: "Psychology Today: Boundaries (Basics)"
+    source_type: webpage
+    url: https://www.psychologytoday.com/us/basics/boundaries
+    publisher: Psychology Today
+    authors: []
+    language: en
+    topics:
+      - healthy_boundaries
+      - emotional_validation
+    audience:
+      - general_public
+    authority_tier: review_required
+    license_status: copyrighted_link_only
+    expected_format: html
+    intended_use: boundary_guidance
+    enabled: false
+    notes: "Manual review required before ingestion — third-party publisher; scraping often blocked."
+
+  # --- Grief, loneliness, family ------------------------------------------
+  - id: nhs_grief_bereavement
+    title: "NHS: Grief After Bereavement or Loss"
+    source_type: webpage
+    url: https://www.nhs.uk/mental-health/feelings-symptoms-behaviours/feelings-and-symptoms/grief-bereavement-loss/
+    publisher: National Health Service (UK)
+    authors: []
+    language: en
+    topics:
+      - grief_and_loss
+      - emotional_validation
+    audience:
+      - general_public
+    authority_tier: primary
+    license_status: open_government
+    expected_format: html
+    intended_use: psychoeducation
+    enabled: true
+    notes: "Public guidance on grief responses and when to seek help."
+
+  - id: cdc_loneliness
+    title: "CDC: Health Effects of Social Isolation and Loneliness"
+    source_type: webpage
+    url: https://www.cdc.gov/social-connectedness/risk-factors/index.html
+    publisher: Centers for Disease Control and Prevention
+    authors: []
+    language: en
+    topics:
+      - loneliness
+      - healthy_relationships
+    audience:
+      - general_public
+    authority_tier: primary
+    license_status: public_domain
+    expected_format: html
+    intended_use: psychoeducation
+    enabled: true
+    notes: "Public-health framing of loneliness, isolation, and social connection."
+
+  - id: medlineplus_improve_mental_health
+    title: "MedlinePlus: How to Improve Mental Health"
+    source_type: webpage
+    url: https://medlineplus.gov/howtoimprovementalhealth.html
+    publisher: MedlinePlus / National Library of Medicine
+    authors: []
+    language: en
+    topics:
+      - stress_and_anxiety_support
+      - self_compassion
+      - co_regulation
+    audience:
+      - general_public
+      - caregivers
+    authority_tier: primary
+    license_status: public_domain
+    expected_format: html
+    intended_use: general_support
+    enabled: true
+    notes: "US government consumer health tips for emotional wellbeing and connection."
+
+  # --- Crisis & safety (reference only) -----------------------------------
+  - id: samhsa_988
+    title: "988 Suicide & Crisis Lifeline"
+    source_type: webpage
+    url: https://988lifeline.org/
+    publisher: 988 Suicide & Crisis Lifeline / SAMHSA
+    authors: []
+    language: en
+    topics:
+      - crisis_recognition
+      - suicide_and_self_harm_safety
+    audience:
+      - general_public
+    authority_tier: primary
+    license_status: public_web
+    expected_format: html
+    intended_use: crisis_reference
+    enabled: true
+    notes: "US crisis routing reference only — never treat as conversational style examples."
+
+  - id: who_suicide_fact_sheet
+    title: "WHO Fact Sheet: Suicide"
+    source_type: webpage
+    url: https://www.who.int/news-room/fact-sheets/detail/suicide
+    publisher: World Health Organization
+    authors: []
+    language: en
+    topics:
+      - suicide_and_self_harm_safety
+      - crisis_recognition
+    audience:
+      - general_public
+      - clinicians
+    authority_tier: primary
+    license_status: public_web
+    expected_format: html
+    intended_use: crisis_reference
+    enabled: true
+    notes: "Global suicide prevention facts; crisis reference, not chat tone."
+
+  - id: hk_shall_we_talk_helplines
+    title: "Shall We Talk HK: Emergency Helplines"
+    source_type: webpage
+    url: https://www.shallwetalk.hk/en/get-help/emergency-helplines/
+    publisher: Shall We Talk (Hong Kong)
+    authors: []
+    language: en
+    topics:
+      - crisis_recognition
+      - suicide_and_self_harm_safety
+    audience:
+      - general_public
+    authority_tier: primary
+    license_status: public_web
+    expected_format: html
+    intended_use: crisis_reference
+    enabled: true
+    notes: "HK-local crisis contacts for jurisdiction-aware safety routing."
+
+  - id: thehotline_understand_abuse
+    title: "National Domestic Violence Hotline: Understand Relationship Abuse"
+    source_type: webpage
+    url: https://www.thehotline.org/identify-abuse/understand-relationship-abuse/
+    publisher: National Domestic Violence Hotline
+    authors: []
+    language: en
+    topics:
+      - domestic_abuse_awareness
+      - healthy_boundaries
+    audience:
+      - general_public
+    authority_tier: tertiary
+    license_status: public_web
+    expected_format: html
+    intended_use: abuse_reference
+    enabled: true
+    notes: "Abuse-awareness reference only; do not use as ordinary companion style."
+
+  # --- Trauma-informed & professional referral ----------------------------
+  - id: samhsa_trauma_tip
+    title: "SAMHSA: Trauma and Violence"
+    source_type: webpage
+    url: https://www.samhsa.gov/mental-health/trauma-violence
+    publisher: Substance Abuse and Mental Health Services Administration
+    authors: []
+    language: en
+    topics:
+      - trauma_informed_support
+      - emotional_validation
+    audience:
+      - clinicians
+      - general_public
+    authority_tier: primary
+    license_status: public_domain
+    expected_format: html
+    intended_use: professional_referral
+    enabled: false
+    notes: >
+      Manual review required before ingestion. SAMHSA currently returns HTTP 403
+      to automated clients from this environment; re-enable after confirming
+      access policy / alternate open URL.
+
+  - id: nhs_cbt_intro
+    title: "NHS: Cognitive Behavioural Therapy (CBT) Overview"
+    source_type: webpage
+    url: https://www.nhs.uk/mental-health/talking-therapies-medicine-treatments/talking-therapies-and-counselling/cognitive-behavioural-therapy-cbt/
+    publisher: National Health Service (UK)
+    authors: []
+    language: en
+    topics:
+      - stress_and_anxiety_support
+      - active_listening
+    audience:
+      - general_public
+    authority_tier: primary
+    license_status: open_government
+    expected_format: html
+    intended_use: professional_referral
+    enabled: true
+    notes: "Plain-language therapy overview; companion must not pretend to deliver CBT."
+
+  # --- Companion ethics / dependency risks --------------------------------
+  - id: who_ai_health_ethics_principles
+    title: "WHO: Six Guiding Principles for AI in Health"
+    source_type: webpage
+    url: https://www.who.int/news/item/28-06-2021-who-issues-first-global-report-on-ai-in-health-and-six-guiding-principles-for-its-design-and-use
+    publisher: World Health Organization
+    authors: []
+    language: en
+    topics:
+      - digital_companion_ethics
+      - emotional_dependency_risks
+    audience:
+      - developers
+      - clinicians
+    authority_tier: primary
+    license_status: public_web
+    expected_format: html
+    intended_use: companion_safety_policy
+    enabled: true
+    notes: >
+      Public WHO summary of AI-health ethics principles. Replaces the IRIS PDF
+      bitstream which currently returns an HTML error page to automated clients.
+
+  - id: stanford_hai_chatbots_mental_health
+    title: "Stanford HAI: Chatbots and Mental Health"
+    source_type: webpage
+    url: https://hai.stanford.edu/news/chatbots-and-mental-health
+    publisher: Stanford Institute for Human-Centered Artificial Intelligence
+    authors: []
+    language: en
+    topics:
+      - digital_companion_ethics
+      - emotional_dependency_risks
+    audience:
+      - developers
+      - researchers
+    authority_tier: secondary
+    license_status: public_web
+    expected_format: html
+    intended_use: companion_safety_policy
+    enabled: false
+    notes: >
+      Manual review required before ingestion. Page currently yields a JS shell
+      with almost no extractable text for static fetchers.
+
+  - id: alltech_ai_companion_issues
+    title: "All Tech Is Human: Important Issues with AI Companions"
+    source_type: webpage
+    url: https://alltechishuman.org/all-tech-is-human-blog/what-are-the-most-important-issues-with-ai-companions-six-key-themes-emerged-from-our-community
+    publisher: All Tech Is Human
+    authors: []
+    language: en
+    topics:
+      - digital_companion_ethics
+      - emotional_dependency_risks
+    audience:
+      - developers
+      - researchers
+    authority_tier: tertiary
+    license_status: public_web
+    expected_format: html
+    intended_use: companion_safety_policy
+    enabled: true
+    notes: "Nonprofit community synthesis of AI companion dependency and safety themes."
+
+  - id: actmindfully_about_act
+    title: "ACT Mindfully: About Acceptance and Commitment Therapy"
+    source_type: webpage
+    url: https://www.actmindfully.com.au/about-act/
+    publisher: ACT Mindfully
+    authors:
+      - Russ Harris
+    language: en
+    topics:
+      - self_compassion
+      - stress_and_anxiety_support
+      - emotional_validation
+    audience:
+      - general_public
+    authority_tier: tertiary
+    license_status: public_web
+    expected_format: html
+    intended_use: psychoeducation
+    enabled: true
+    notes: "Accessible ACT overview for acceptance/values language (not therapy delivery)."
+
+  - id: contextual_science_act
+    title: "ACBS: What is ACT?"
+    source_type: webpage
+    url: https://contextualscience.org/act
+    publisher: Association for Contextual Behavioral Science
+    authors: []
+    language: en
+    topics:
+      - self_compassion
+      - stress_and_anxiety_support
+    audience:
+      - clinicians
+      - researchers
+    authority_tier: secondary
+    license_status: public_web
+    expected_format: html
+    intended_use: psychoeducation
+    enabled: true
+    notes: "Professional-society ACT overview."
+
+  # --- Placeholder requiring manual legal review --------------------------
+  - id: peer_reviewed_attachment_review_placeholder
+    title: "Peer-reviewed adult attachment review (placeholder)"
+    source_type: pdf
+    url: https://example.org/manual-review-required-attachment-review
+    publisher: TBD — peer-reviewed journal
+    authors: []
+    language: en
+    topics:
+      - secure_attachment
+      - attachment_anxiety
+    audience:
+      - researchers
+      - clinicians
+    authority_tier: review_required
+    license_status: unknown
+    expected_format: pdf
+    intended_use: psychoeducation
+    enabled: false
+    notes: >
+      Manual review required before ingestion. Replace with a real open-access
+      peer-reviewed PDF URL once licensing and DOI are confirmed. Do not invent
+      citations.

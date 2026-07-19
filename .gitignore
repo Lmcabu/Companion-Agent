@@ -19,6 +19,27 @@ backend/**/*.pyc
 backend/.env
 backend/.env.*
 
+# Companion Guide corpus (Phase 1 acquisition outputs)
+.venv-companion/
+companion_guide/**/__pycache__/
+tests/companion_guide/**/__pycache__/
+data/companion_guide/raw/**
+data/companion_guide/extracted/**
+data/companion_guide/chunks/**
+data/companion_guide/embeddings/**
+data/companion_guide/metadata/**
+data/companion_guide/rejected/**
+data/companion_guide/reports/**
+!data/companion_guide/raw/**/.gitkeep
+!data/companion_guide/extracted/**/.gitkeep
+!data/companion_guide/chunks/**/.gitkeep
+!data/companion_guide/embeddings/**/.gitkeep
+!data/companion_guide/metadata/**/.gitkeep
+!data/companion_guide/rejected/**/.gitkeep
+!data/companion_guide/reports/**/.gitkeep
+# Keep the curated manifest in git
+!data/companion_guide/manifests/
+
 # IDE
 .idea/
 .vscode/

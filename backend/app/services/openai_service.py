@@ -106,12 +106,16 @@ class OpenAIService:
         memories: dict[str, str],
         latest_mood: dict[str, Any] | None,
         recent_messages: list[dict[str, Any]] | None = None,
+        guide_hits: list[dict[str, Any]] | None = None,
+        safety_mode: str | None = None,
     ) -> list[str]:
         system_prompt = build_system_prompt(
             mode=mode,
             memories=memories,
             latest_mood=latest_mood,
             recent_messages=recent_messages,
+            guide_hits=guide_hits,
+            safety_mode=safety_mode,
         )
         messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
         for row in (recent_messages or [])[-20:]:
