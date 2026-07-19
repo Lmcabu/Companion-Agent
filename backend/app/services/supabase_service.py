@@ -116,6 +116,14 @@ class SupabaseService:
     def has_pending_mood_followup(self, user_id: str) -> bool:
         raise NotImplementedError
 
+    def get_todays_trigger_types(self, user_id: str, user_tz: str) -> set[str]:
+        raise NotImplementedError
+
+    def get_recent_message_hours(
+        self, user_id: str, user_tz: str, days: int = 14
+    ) -> list[int]:
+        raise NotImplementedError
+
     def list_all_user_ids(self) -> list[str]:
         raise NotImplementedError
 
@@ -298,6 +306,34 @@ class InMemorySupabaseService(SupabaseService):
             and r["trigger_type"] == "mood_followup"
             and r["status"] == "pending"
         )
+
+    def get_todays_trigger_types(self, user_id: str, user_tz: str) -> set[str]:
+        from datetime import timedelta
+        from zoneinfo import ZoneInfo
+
+        tz = ZoneInfo(user_tz)
+        today_start = datetime.now(UTC).astimezone(tz).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        ).astimezone(UTC)
+        return {
+            r["trigger_type"]
+            for r in self._scheduled
+            if r["user_id"] == user_id and r["created_at"] >= today_start
+        }
+
+    def get_recent_message_hours(
+        self, user_id: str, user_tz: str, days: int = 14
+    ) -> list[int]:
+        from datetime import timedelta
+        from zoneinfo import ZoneInfo
+
+        since = datetime.now(UTC) - timedelta(days=days)
+        tz = ZoneInfo(user_tz)
+        return [
+            m["created_at"].astimezone(tz).hour
+            for m in self._messages.get(user_id, [])
+            if m["role"] == "user" and m["created_at"] >= since
+        ]
 
     def list_all_user_ids(self) -> list[str]:
         return list(self._user_ids)
@@ -620,6 +656,43 @@ class SupabasePersistence(SupabaseService):
             .execute()
         )
         return bool(result.data)
+
+    def get_todays_trigger_types(self, user_id: str, user_tz: str) -> set[str]:
+        from zoneinfo import ZoneInfo
+
+        tz = ZoneInfo(user_tz)
+        today_start = datetime.now(UTC).astimezone(tz).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        ).astimezone(UTC)
+        result = (
+            self._client.table("scheduled_messages")
+            .select("trigger_type")
+            .eq("user_id", user_id)
+            .gte("created_at", today_start.isoformat())
+            .execute()
+        )
+        return {r["trigger_type"] for r in result.data or []}
+
+    def get_recent_message_hours(
+        self, user_id: str, user_tz: str, days: int = 14
+    ) -> list[int]:
+        from datetime import timedelta
+        from zoneinfo import ZoneInfo
+
+        since = datetime.now(UTC) - timedelta(days=days)
+        tz = ZoneInfo(user_tz)
+        result = (
+            self._client.table("messages")
+            .select("created_at")
+            .eq("user_id", user_id)
+            .eq("role", "user")
+            .gte("created_at", since.isoformat())
+            .execute()
+        )
+        return [
+            _parse_ts(r["created_at"]).astimezone(tz).hour
+            for r in result.data or []
+        ]
 
     def list_all_user_ids(self) -> list[str]:
         result = self._client.table("users").select("id").execute()

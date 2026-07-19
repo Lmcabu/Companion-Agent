@@ -1,4 +1,4 @@
-"""Proactive messaging: scheduled check-ins, silence detection, mood follow-up."""
+"""Proactive messaging: behavior-driven check-ins, silence detection, mood follow-up."""
 
 import logging
 import random
@@ -7,6 +7,65 @@ from datetime import UTC, datetime
 log = logging.getLogger(__name__)
 
 _scheduler = None
+
+_DAILY_WINDOWS = ("morning", "afternoon", "night")
+
+
+# ---------------------------------------------------------------------------
+# Window helpers
+# ---------------------------------------------------------------------------
+
+
+def _parse_wake_sleep(memories: dict, active_hours: list[int]) -> tuple[int, int]:
+    """Return (wake_hour, sleep_hour) from memories, falling back to message history."""
+
+    def _parse(s: str) -> int | None:
+        try:
+            return int(s.split(":")[0])
+        except Exception:
+            return None
+
+    wake_h = _parse(memories.get("daily.wake_time", ""))
+    sleep_h = _parse(memories.get("daily.sleep_time", ""))
+
+    if active_hours:
+        sorted_h = sorted(active_hours)
+        if wake_h is None:
+            # 10th-percentile hour as proxy for wake time
+            wake_h = sorted_h[max(0, len(sorted_h) // 10)]
+        if sleep_h is None:
+            # 95th-percentile hour as proxy for sleep time
+            sleep_h = sorted_h[min(len(sorted_h) - 1, int(len(sorted_h) * 0.95))]
+
+    return (wake_h or 8), (sleep_h or 23)
+
+
+def _current_window(local_hour: int, wake_h: int, sleep_h: int) -> str | None:
+    """
+    morning  : wake_h  .. wake_h+2  (first 2 hours after waking)
+    afternoon: midday window (12..14 or shifted if wake is late)
+    night    : sleep_h-3 .. sleep_h-1  (wind-down before sleep)
+    """
+    morning_start = wake_h
+    morning_end = wake_h + 2
+
+    afternoon_start = max(12, wake_h + 3)
+    afternoon_end = afternoon_start + 2
+
+    night_start = sleep_h - 3
+    night_end = sleep_h - 1
+
+    if morning_start <= local_hour < morning_end:
+        return "morning"
+    if afternoon_start <= local_hour < afternoon_end:
+        return "afternoon"
+    if night_start <= local_hour < night_end:
+        return "night"
+    return None
+
+
+def _is_active_hour(local_hour: int, wake_h: int, sleep_h: int) -> bool:
+    return wake_h <= local_hour < sleep_h
 
 
 # ---------------------------------------------------------------------------
@@ -60,19 +119,55 @@ def _generate_and_schedule(
 # ---------------------------------------------------------------------------
 
 
-def _run_scheduled(trigger_type: str) -> None:
+def _check_daily_windows() -> None:
+    """
+    Runs every hour. For each user, checks whether the current local time falls
+    in a morning/afternoon/night window and fires at most once per window per day.
+    Also randomly fires a caring message (~30%) during the afternoon window.
+    """
+    from zoneinfo import ZoneInfo
+
     from app.services.supabase_service import get_supabase_service
 
     try:
         store = get_supabase_service()
+        now_utc = datetime.now(UTC)
+
         for user_id in store.list_all_user_ids():
-            _generate_and_schedule(user_id, trigger_type)
+            user = store.find_user(user_id)
+            tz_str = (user or {}).get("timezone") or "America/New_York"
+
+            try:
+                tz = ZoneInfo(tz_str)
+            except Exception:
+                tz = ZoneInfo("America/New_York")
+
+            local_hour = now_utc.astimezone(tz).hour
+            memories = store.memories_as_map(user_id)
+            active_hours = store.get_recent_message_hours(user_id, tz_str)
+            wake_h, sleep_h = _parse_wake_sleep(memories, active_hours)
+
+            window = _current_window(local_hour, wake_h, sleep_h)
+            if window is None:
+                continue
+
+            sent_today = store.get_todays_trigger_types(user_id, tz_str)
+
+            if window not in sent_today:
+                _generate_and_schedule(user_id, window)
+
+            if window == "afternoon" and "random_caring" not in sent_today:
+                if random.random() < 0.30:
+                    _generate_and_schedule(user_id, "random_caring")
+
     except Exception:
-        log.exception("scheduled job failed trigger=%s", trigger_type)
+        log.exception("daily window check failed")
 
 
 def _check_silence() -> None:
-    """Send a nudge to users silent for 24+ hours (at most once per 20h)."""
+    """Send a nudge to users silent for 24+ hours (at most once per 20h, only during active hours)."""
+    from zoneinfo import ZoneInfo
+
     from app.services.supabase_service import get_supabase_service
 
     try:
@@ -88,23 +183,24 @@ def _check_silence() -> None:
             last_proactive = store.get_last_proactive_time(user_id)
             if last_proactive and (now - last_proactive).total_seconds() / 3600 < 20:
                 continue
+
+            # Don't nudge during sleeping hours
+            user = store.find_user(user_id)
+            tz_str = (user or {}).get("timezone") or "America/New_York"
+            try:
+                tz = ZoneInfo(tz_str)
+            except Exception:
+                tz = ZoneInfo("America/New_York")
+            local_hour = now.astimezone(tz).hour
+            memories = store.memories_as_map(user_id)
+            active_hours = store.get_recent_message_hours(user_id, tz_str)
+            wake_h, sleep_h = _parse_wake_sleep(memories, active_hours)
+            if not _is_active_hour(local_hour, wake_h, sleep_h):
+                continue
+
             _generate_and_schedule(user_id, "silence", {"hours": int(hours_silent)})
     except Exception:
         log.exception("silence check failed")
-
-
-def _maybe_random_caring() -> None:
-    """30% chance: send a spontaneous caring message (runs daily at 2pm)."""
-    if random.random() > 0.30:
-        return
-    from app.services.supabase_service import get_supabase_service
-
-    try:
-        store = get_supabase_service()
-        for user_id in store.list_all_user_ids():
-            _generate_and_schedule(user_id, "random_caring")
-    except Exception:
-        log.exception("random caring job failed")
 
 
 # ---------------------------------------------------------------------------
@@ -116,7 +212,6 @@ def start_scheduler(tz: str = "America/New_York") -> None:
     global _scheduler
     try:
         from apscheduler.schedulers.background import BackgroundScheduler
-        from apscheduler.triggers.cron import CronTrigger
         from apscheduler.triggers.interval import IntervalTrigger
     except ImportError:
         log.warning("apscheduler not installed — proactive scheduler disabled")
@@ -124,28 +219,14 @@ def start_scheduler(tz: str = "America/New_York") -> None:
 
     _scheduler = BackgroundScheduler(timezone=tz)
     _scheduler.add_job(
-        _run_scheduled,
-        CronTrigger(hour=8, minute=30, timezone=tz),
-        args=["morning"],
-        id="morning",
+        _check_daily_windows,
+        IntervalTrigger(hours=1),
+        id="daily_windows",
     )
     _scheduler.add_job(
-        _run_scheduled,
-        CronTrigger(hour=12, minute=15, timezone=tz),
-        args=["afternoon"],
-        id="afternoon",
-    )
-    _scheduler.add_job(
-        _run_scheduled,
-        CronTrigger(hour=21, minute=30, timezone=tz),
-        args=["night"],
-        id="night",
-    )
-    _scheduler.add_job(_check_silence, IntervalTrigger(hours=1), id="silence_check")
-    _scheduler.add_job(
-        _maybe_random_caring,
-        CronTrigger(hour=14, minute=0, timezone=tz),
-        id="random_caring",
+        _check_silence,
+        IntervalTrigger(hours=1),
+        id="silence_check",
     )
     _scheduler.start()
     log.info("proactive scheduler started tz=%s", tz)
