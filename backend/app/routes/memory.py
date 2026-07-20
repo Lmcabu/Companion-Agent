@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, Query
 from app.deps import get_supabase_service
 from app.models.schemas import (
     MemoryCreateRequest,
+    MemoryDeleteResponse,
     MemoryListResponse,
     MemoryResponse,
 )
@@ -27,3 +28,13 @@ def list_memories(
 ) -> MemoryListResponse:
     rows = store.list_memories(user_id)
     return MemoryListResponse(memories=[row_to_memory(r) for r in rows])
+
+
+@router.delete("/memory/{memory_id}", response_model=MemoryDeleteResponse)
+def delete_memory(
+    memory_id: str,
+    user_id: str = Query(...),
+    store: SupabaseService = Depends(get_supabase_service),
+) -> MemoryDeleteResponse:
+    deleted = store.delete_memory(memory_id, user_id)
+    return MemoryDeleteResponse(deleted=deleted)

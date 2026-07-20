@@ -68,11 +68,59 @@ create table if not exists mood_logs (
     desired_support in ('comfort', 'analysis', 'sleep', 'action')
   ),
   note text,
+  -- Phase 1 additions (all optional, backwards-compatible)
+  emotion_label text,
+  body_sensations text[],
+  energy_level smallint check (energy_level between 1 and 5),
+  tags text[],
+  ai_structure jsonb,
+  ai_structure_accepted boolean,
   created_at timestamptz not null default now()
 );
 
 create index if not exists mood_logs_user_created_idx
   on mood_logs (user_id, created_at desc);
+
+-- ---------------------------------------------------------------------------
+-- reflection_sessions
+-- ---------------------------------------------------------------------------
+create table if not exists reflection_sessions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users (id) on delete cascade,
+  journey_type text not null check (
+    journey_type in ('limiting_belief', 'patterns', 'outside_view', 'future_self', 'avoided_question')
+  ),
+  status text not null default 'active' check (
+    status in ('active', 'paused', 'completed', 'stopped')
+  ),
+  messages jsonb not null default '[]',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists reflection_sessions_user_idx
+  on reflection_sessions (user_id, created_at desc);
+
+-- ---------------------------------------------------------------------------
+-- reflection_hypotheses
+-- ---------------------------------------------------------------------------
+create table if not exists reflection_hypotheses (
+  id uuid primary key default gen_random_uuid(),
+  session_id uuid not null references reflection_sessions (id) on delete cascade,
+  user_id uuid not null references users (id) on delete cascade,
+  statement text not null,
+  evidence jsonb not null default '[]',
+  counter_evidence jsonb not null default '[]',
+  alternative_explanations jsonb not null default '[]',
+  confidence text check (confidence in ('low', 'medium', 'high')),
+  user_response text check (
+    user_response in ('confirmed', 'partly_confirmed', 'rejected', 'not_reviewed')
+  ) default 'not_reviewed',
+  created_at timestamptz not null default now()
+);
+
+create index if not exists reflection_hypotheses_user_idx
+  on reflection_hypotheses (user_id, created_at desc);
 
 -- ---------------------------------------------------------------------------
 -- device_tokens (APNs — future push)
@@ -116,6 +164,72 @@ create index if not exists scheduled_messages_user_scheduled_idx
 
 create index if not exists scheduled_messages_status_idx
   on scheduled_messages (status, scheduled_for);
+
+-- ---------------------------------------------------------------------------
+-- planwise_directions
+-- ---------------------------------------------------------------------------
+create table if not exists planwise_directions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users (id) on delete cascade,
+  direction text not null,
+  user_defined_meaning text,
+  status text not null default 'active' check (status in ('active', 'paused', 'archived')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists planwise_directions_user_idx
+  on planwise_directions (user_id, created_at desc);
+
+-- ---------------------------------------------------------------------------
+-- planwise_experiments
+-- ---------------------------------------------------------------------------
+create table if not exists planwise_experiments (
+  id uuid primary key default gen_random_uuid(),
+  direction_id uuid not null references planwise_directions (id) on delete cascade,
+  user_id uuid not null references users (id) on delete cascade,
+  description text not null,
+  optional boolean not null default true,
+  status text not null default 'not_started' check (
+    status in ('not_started', 'in_progress', 'done', 'skipped')
+  ),
+  reflection text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists planwise_experiments_direction_idx
+  on planwise_experiments (direction_id);
+
+-- ---------------------------------------------------------------------------
+-- api_usage  (per-user daily message tracking for rate limiting)
+-- ---------------------------------------------------------------------------
+create table if not exists api_usage (
+  user_id uuid not null references users (id) on delete cascade,
+  date date not null default current_date,
+  message_count int not null default 0,
+  primary key (user_id, date)
+);
+
+create index if not exists api_usage_user_date_idx
+  on api_usage (user_id, date desc);
+
+-- Atomic upsert-and-increment; called by the backend rate limiter
+create or replace function increment_api_usage(p_user_id uuid, p_date date)
+returns int
+language plpgsql
+security definer
+as $$
+declare v_count int;
+begin
+  insert into api_usage (user_id, date, message_count)
+  values (p_user_id, p_date, 1)
+  on conflict (user_id, date)
+  do update set message_count = api_usage.message_count + 1
+  returning message_count into v_count;
+  return v_count;
+end;
+$$;
 
 -- ---------------------------------------------------------------------------
 -- Migration: run these if the table already exists from a previous schema

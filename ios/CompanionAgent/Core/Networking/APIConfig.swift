@@ -3,7 +3,9 @@ import Foundation
 enum APIConfig {
     static let baseURLOverrideKey = "api_base_url_override"
     static let userIDKey = "api_user_id"
-    static let defaultUserID = "00000000-0000-4000-8000-000000000001"
+
+    /// Stable identity for this user/device. Keychain-persisted; survives reinstalls.
+    static var defaultUserID: String { KeychainUserID.id }
 
     static var userID: String {
         let stored = UserDefaults.standard.string(forKey: userIDKey)?
@@ -11,7 +13,7 @@ enum APIConfig {
         if let stored, !stored.isEmpty {
             return stored
         }
-        return defaultUserID
+        return KeychainUserID.id
     }
 
     /// Default DEBUG URL uses 127.0.0.1 — works in the **simulator** only.

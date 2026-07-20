@@ -1,41 +1,136 @@
-# Release Checklist — TestFlight (iOS) + Backend
+# Release Checklist — TestFlight + App Store
 
-## Backend / Supabase
+## 1 · Supabase DB (run once in SQL Editor)
 
-- [ ] Run `supabase/schema.sql` on production project
-- [ ] Run `supabase/seed.sql` only on **dev** (not prod) or customize prod seed
-- [ ] Enable **RLS** on all tables; define policies per auth model
-- [ ] Service role key only on server; rotate if leaked
-- [ ] Set env: `OPENAI_API_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
-- [ ] Deploy API with HTTPS (Fly.io, Railway, etc.)
-- [ ] `GET /health` returns 200 from production URL
-- [ ] pytest green on release tag
+```sql
+-- 1. Run schema
+-- Paste contents of supabase/schema.sql
 
-## iOS — project setup
+-- 2. Enable RLS
+-- Paste contents of supabase/rls_policies.sql
+```
 
-- [ ] Apple Developer account active
-- [ ] Bundle ID registered (match Xcode)
-- [ ] Signing: Automatic or Distribution cert for Archive
-- [ ] `ios/README.md` steps completed
-- [ ] API base URL in Settings points to production HTTPS
-- [ ] No secrets in app binary
+- [ ] `GET /health` on local backend returns `"store": "supabase"`
+- [ ] Do NOT run `seed_memories.sql` on production
 
-## iOS — TestFlight
+---
 
-- [ ] Archive: Product → Archive (Release, Any iOS Device)
-- [ ] Validate app in Organizer
-- [ ] Distribute → App Store Connect → Upload
-- [ ] TestFlight internal testing group added
-- [ ] Smoke test: chat, mood, settings on physical device
-- [ ] Privacy nutrition labels / App Store questionnaire (no medical claims)
+## 2 · Backend — deploy to Fly.io
 
-## Product / compliance
+### First-time setup
+```bash
+# Install Fly CLI if needed
+brew install flyctl
 
-- [ ] Copy does not claim therapy or diagnosis
-- [ ] App description matches [PRODUCT_SPEC.md](./PRODUCT_SPEC.md)
-- [ ] Crisis resources: optional footer “not a crisis line” in Settings (non-alarmist)
+# Login
+fly auth login
 
-## Post-release
+# Create the app (only if "companion-agent-api" doesn't exist yet)
+fly apps create companion-agent-api --org personal
+```
 
-- [ ] Monitor API errors and OpenAI rate limits
-- [ ] Plan push notifications (device_tokens + scheduled_messages) in next milestone
+### Set secrets (required before first deploy)
+```bash
+fly secrets set \
+  OPENAI_API_KEY="sk-..." \
+  SUPABASE_URL="https://xxxx.supabase.co" \
+  SUPABASE_SERVICE_ROLE_KEY="sb_secret_..." \
+  SCHEDULER_TZ="America/New_York"
+```
+
+### Deploy
+```bash
+# From repo root
+fly deploy
+```
+
+### Verify
+```bash
+curl https://companion-agent-api.fly.dev/health
+# Expected: {"status":"ok","store":"supabase"}
+```
+
+- [ ] `/health` returns 200 with `"store": "supabase"`
+- [ ] `pytest` green on local before deploying
+
+---
+
+## 3 · iOS — Xcode setup
+
+### One-time (do in Xcode, not automated)
+1. Open `ios/CompanionAgent.xcodeproj`
+2. Select the **CompanionAgent** target → **Signing & Capabilities**
+3. Set **Team** to your Apple Developer account
+4. **Bundle Identifier**: `com.companionagent.app` (must be unique — register it first at developer.apple.com)
+5. Enable **Automatic signing**
+
+### Update `project.yml` with your Team ID (optional)
+```yaml
+# Find your 10-char Team ID: developer.apple.com → Account → Membership
+DEVELOPMENT_TEAM: "XXXXXXXXXX"
+```
+Then regenerate: `cd ios && xcodegen generate`
+
+### Production API URL
+`APIConfig.swift` already returns `https://companion-agent-api.fly.dev` for Release builds.
+Update the app name there if your Fly app name differs.
+
+---
+
+## 4 · Archive & Upload
+
+```
+Xcode → Product → Archive   (scheme: CompanionAgent, destination: Any iOS Device)
+Organizer → Validate App
+Organizer → Distribute App → App Store Connect → Upload
+```
+
+- [ ] No signing errors in Organizer
+- [ ] Upload succeeds
+- [ ] Build appears in App Store Connect → TestFlight
+
+---
+
+## 5 · App Store Connect
+
+### Required before TestFlight external or App Store release
+- [ ] **Privacy Policy URL** — host a simple page (GitHub Gist works):
+  ```
+  This app stores your conversations, mood logs, and reflections
+  privately on your own account. No data is sold or shared with
+  third parties. AI responses are generated via OpenAI.
+  ```
+- [ ] **Privacy Nutrition Labels** (App Store Connect → App Privacy):
+  - Data used to track you: **No**
+  - Data linked to you: check **User ID** (the Keychain UUID), **Other Data** (chat content, mood)
+  - Data not linked to you: None
+- [ ] **Age Rating**: 12+
+- [ ] **App Description**: no claims of therapy, diagnosis, or medical treatment
+
+### Internal TestFlight (fastest — no Apple review required)
+1. Add yourself as internal tester in App Store Connect
+2. Install TestFlight on your iPhone, accept invite
+
+---
+
+## 6 · Smoke test on device
+
+- [ ] Chat sends and receives bubbles
+- [ ] Mood Journal saves and shows history
+- [ ] Reflection Studio opens and asks the opening question
+- [ ] Planwise creates a direction and shows suggestions
+- [ ] Settings shows your Keychain UUID (not `00000000-0000-4000-8000-000000000001`)
+- [ ] Proactive messages appear when foregrounding the app
+- [ ] No HTTP (non-HTTPS) requests in production logs
+
+---
+
+## 7 · Post-release monitoring
+
+```bash
+fly logs                          # live backend logs
+fly status                        # machine health
+```
+
+- [ ] OpenAI usage dashboard — watch for unexpected spikes
+- [ ] Rotate keys if leaked: `fly secrets set SUPABASE_SERVICE_ROLE_KEY="new_key" && fly deploy`

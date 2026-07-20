@@ -264,5 +264,182 @@ class OpenAIService:
         return reply
 
 
+    def generate_planwise_suggestions(
+        self,
+        *,
+        direction: str,
+        confirmed_insights: list[str],
+        memories: dict[str, str],
+    ) -> list[dict[str, Any]]:
+        """Return 3-4 gentle experiment options for a Planwise direction."""
+        preferred = resolve_preferred_name(memories)
+        insight_lines = "\n".join(f"- {i}" for i in confirmed_insights[:3]) if confirmed_insights else "None yet."
+        system = (
+            f"You are a gentle life navigation guide for {preferred}.\n"
+            "Generate 3-4 small, optional experiments for a direction.\n"
+            "Rules:\n"
+            "- Each option must be concrete but very small (minutes, not weeks)\n"
+            "- Frame as exploration, not tasks to complete\n"
+            "- Always include one option that is 'no action needed — just notice'\n"
+            "- Do not use achievement language ('succeed', 'achieve', 'complete')\n"
+            "- No guilt if skipped\n\n"
+            f"Direction: {direction}\n"
+            f"Confirmed insights:\n{insight_lines}\n\n"
+            "Return ONLY a JSON array:\n"
+            '[{"description": "...", "optional": true}, ...]'
+        )
+        client = self._get_client()
+        response = client.chat.completions.create(
+            model=self._model,
+            messages=[
+                {"role": "system", "content": system},
+                {"role": "user", "content": "Generate gentle options for this direction."},
+            ],
+            temperature=0.8,
+            max_tokens=300,
+        )
+        raw = (response.choices[0].message.content or "").strip()
+        try:
+            start = raw.index("[")
+            end = raw.rindex("]") + 1
+            return json.loads(raw[start:end])
+        except (ValueError, json.JSONDecodeError):
+            return [{"description": "先注意一下，当你想到这个方向时，心里是什么感觉。", "optional": True}]
+
+    def summarize_mood_patterns(
+        self, entries: list[dict[str, Any]], memories: dict[str, str]
+    ) -> str | None:
+        """Return a gentle pattern observation from recent mood entries, or None."""
+        if len(entries) < 5:
+            return None
+        preferred = resolve_preferred_name(memories)
+        lines = []
+        for e in entries[:20]:
+            parts = [f"score={e.get('mood_score')}", f"source={e.get('anxiety_source')}"]
+            if e.get("note"):
+                parts.append(f"note={e['note'][:80]}")
+            lines.append(", ".join(parts))
+        system = (
+            "You are observing mood journal entries to find gentle patterns.\n"
+            "Rules:\n"
+            "- Describe what you observe, not what it means\n"
+            "- Use uncertain language: 'appeared', 'seemed', 'may be'\n"
+            "- Do not diagnose or pathologize\n"
+            "- Keep it under 3 sentences\n"
+            "- Return null if no clear pattern exists\n"
+            "- Reply in Chinese\n"
+        )
+        client = self._get_client()
+        response = client.chat.completions.create(
+            model=self._model,
+            messages=[
+                {"role": "system", "content": system},
+                {"role": "user", "content": f"Recent mood entries for {preferred}:\n" + "\n".join(lines)},
+            ],
+            temperature=0.4,
+            max_tokens=150,
+        )
+        raw = (response.choices[0].message.content or "").strip()
+        if not raw or raw.lower() in ("null", "none", "无"):
+            return None
+        return raw
+
+    def structure_mood_entry(
+        self, text: str, memories: dict[str, str]
+    ) -> dict[str, Any]:
+        """Return AI-generated structure for a free-text mood entry."""
+        preferred = resolve_preferred_name(memories)
+        system = (
+            "You are a gentle journaling assistant. "
+            "Given the user's free-text mood entry, extract structure.\n"
+            "Rules:\n"
+            "- Distinguish the user's words from your interpretation.\n"
+            "- Use 'possible', 'may', 'might' for anything inferred.\n"
+            "- Do not invent details not present in the text.\n"
+            "- Return ONLY a JSON object with these optional keys:\n"
+            "  possible_trigger, possible_need, thought_expressed, observation\n"
+            "Example:\n"
+            '{"possible_trigger": "waiting for interview results",'
+            ' "possible_need": "reassurance",'
+            ' "thought_expressed": "If I fail it means I\'m not good enough.",'
+            ' "observation": "Anxiety related to evaluation and uncertainty."}'
+        )
+        client = self._get_client()
+        response = client.chat.completions.create(
+            model=self._model,
+            messages=[
+                {"role": "system", "content": system},
+                {"role": "user", "content": f"Journal entry from {preferred}: {text}"},
+            ],
+            temperature=0.3,
+            max_tokens=200,
+        )
+        raw = (response.choices[0].message.content or "").strip()
+        try:
+            start = raw.index("{")
+            end = raw.rindex("}") + 1
+            return json.loads(raw[start:end])
+        except (ValueError, json.JSONDecodeError):
+            return {}
+
+    def generate_reflection_turn(
+        self,
+        *,
+        journey_type: str,
+        messages: list[dict[str, Any]],
+        memories: dict[str, str],
+    ) -> dict[str, Any]:
+        """Generate the next reflection question or a hypothesis.
+
+        Returns dict with keys: question, ready_for_hypothesis, hypothesis.
+        """
+        exchange_count = sum(1 for m in messages if m["role"] == "user")
+        preferred = resolve_preferred_name(memories)
+
+        system = (
+            f"You are a reflective inquiry guide for journey: {journey_type}.\n"
+            f"The user's preferred name is {preferred}.\n\n"
+            "Rules:\n"
+            "1. Ask ONLY ONE question per turn. Never multiple questions.\n"
+            "2. During questioning: listen and ask. Do not analyze, interpret, or lecture.\n"
+            "3. Follow the user's language. Do not impose clinical labels.\n"
+            "4. Do not diagnose. Express uncertainty.\n"
+            f"5. After {max(4, exchange_count)} or more exchanges, consider presenting a hypothesis.\n"
+            "6. Before presenting a hypothesis:\n"
+            "   - Find counter-evidence or alternative explanations.\n"
+            "   - Use uncertain language: 'may', 'possible', 'might'.\n"
+            "   - Confidence must be 'low', 'medium', or 'high'.\n\n"
+            "Return ONLY valid JSON in one of these two forms:\n\n"
+            "Still exploring:\n"
+            '{"question": "next single question", "ready_for_hypothesis": false, "hypothesis": null}\n\n'
+            "Ready to present hypothesis:\n"
+            '{"question": null, "ready_for_hypothesis": true, "hypothesis": {'
+            '"statement": "...", "evidence": ["..."], "counter_evidence": ["..."], '
+            '"alternative_explanations": ["..."], "confidence": "low|medium|high"}}'
+        )
+
+        api_messages: list[dict[str, str]] = [{"role": "system", "content": system}]
+        for m in messages:
+            role = m.get("role", "user")
+            content = m.get("content", "")
+            if role in ("user", "assistant") and content:
+                api_messages.append({"role": role, "content": content})
+
+        client = self._get_client()
+        response = client.chat.completions.create(
+            model=self._model,
+            messages=api_messages,
+            temperature=0.7,
+            max_tokens=400,
+        )
+        raw = (response.choices[0].message.content or "").strip()
+        try:
+            start = raw.index("{")
+            end = raw.rindex("}") + 1
+            return json.loads(raw[start:end])
+        except (ValueError, json.JSONDecodeError):
+            return {"question": "能说说更多吗？", "ready_for_hypothesis": False, "hypothesis": None}
+
+
 def get_openai_service() -> OpenAIService:
     return OpenAIService()

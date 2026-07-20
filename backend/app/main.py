@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import get_settings
 from app.deps import get_supabase_service
 from app.models.schemas import HealthResponse
-from app.routes import chat, checkin, memory, messages, mood
+from app.routes import chat, checkin, memory, messages, mood, planwise, reflection
 from app.services.proactive_service import start_scheduler, stop_scheduler
 from app.services.supabase_service import SupabasePersistence
 
@@ -33,6 +33,8 @@ app.include_router(messages.router)
 app.include_router(mood.router)
 app.include_router(memory.router)
 app.include_router(checkin.router)
+app.include_router(reflection.router)
+app.include_router(planwise.router)
 
 
 @app.get("/health", response_model=HealthResponse)

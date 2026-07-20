@@ -121,3 +121,178 @@ class PendingMessageItem(BaseModel):
 
 class PendingMessagesResponse(BaseModel):
     messages: list[PendingMessageItem]
+
+
+# ---------------------------------------------------------------------------
+# Mood Journal — extended
+# ---------------------------------------------------------------------------
+
+class MoodHistoryResponse(BaseModel):
+    entries: list[MoodLogResponse]
+
+
+class MoodUpdateRequest(BaseModel):
+    ai_structure_accepted: bool | None = None
+    note: str | None = None
+
+
+class MoodStructureRequest(BaseModel):
+    user_id: str
+    text: str
+
+
+class MoodAIStructure(BaseModel):
+    possible_trigger: str | None = None
+    possible_need: str | None = None
+    thought_expressed: str | None = None
+    observation: str | None = None
+
+
+class MoodStructureResponse(BaseModel):
+    ai_structure: MoodAIStructure
+
+
+# ---------------------------------------------------------------------------
+# Reflection Studio
+# ---------------------------------------------------------------------------
+
+class ReflectionJourneyType(str, Enum):
+    limiting_belief = "limiting_belief"
+    patterns = "patterns"
+    outside_view = "outside_view"
+    future_self = "future_self"
+    avoided_question = "avoided_question"
+
+
+class ReflectionSessionCreateRequest(BaseModel):
+    user_id: str
+    journey_type: ReflectionJourneyType
+
+
+class ReflectionMessage(BaseModel):
+    role: str
+    content: str
+    created_at: datetime
+
+
+class ReflectionHypothesisResponse(BaseModel):
+    id: str
+    statement: str
+    evidence: list[str]
+    counter_evidence: list[str]
+    alternative_explanations: list[str]
+    confidence: str
+    user_response: str
+
+
+class ReflectionSessionResponse(BaseModel):
+    id: str
+    user_id: str
+    journey_type: str
+    status: str
+    messages: list[ReflectionMessage]
+    hypotheses: list[ReflectionHypothesisResponse]
+    opening_question: str
+    created_at: datetime
+
+
+class ReflectionMessageRequest(BaseModel):
+    user_id: str
+    content: str
+
+
+class ReflectionTurnResponse(BaseModel):
+    question: str | None = None
+    hypothesis: ReflectionHypothesisResponse | None = None
+    is_ready_for_hypothesis: bool = False
+
+
+class ReflectionInsightListResponse(BaseModel):
+    insights: list[ReflectionHypothesisResponse]
+
+
+class ReflectionHypothesisRespondRequest(BaseModel):
+    user_id: str
+
+
+# ---------------------------------------------------------------------------
+# Planwise
+# ---------------------------------------------------------------------------
+
+class PlanwiseDirectionCreateRequest(BaseModel):
+    user_id: str
+    direction: str
+    user_defined_meaning: str | None = None
+
+
+class PlanwiseDirectionResponse(BaseModel):
+    id: str
+    user_id: str
+    direction: str
+    user_defined_meaning: str | None
+    status: str
+    created_at: datetime
+
+
+class PlanwiseDirectionListResponse(BaseModel):
+    directions: list[PlanwiseDirectionResponse]
+
+
+class PlanwiseDirectionUpdateRequest(BaseModel):
+    direction: str | None = None
+    user_defined_meaning: str | None = None
+    status: str | None = None
+
+
+class PlanwiseExperimentCreateRequest(BaseModel):
+    user_id: str
+    description: str
+    optional: bool = True
+
+
+class PlanwiseExperimentResponse(BaseModel):
+    id: str
+    direction_id: str
+    user_id: str
+    description: str
+    optional: bool
+    status: str
+    reflection: str | None
+    created_at: datetime
+
+
+class PlanwiseExperimentUpdateRequest(BaseModel):
+    status: str | None = None
+    reflection: str | None = None
+
+
+class PlanwiseSuggestRequest(BaseModel):
+    user_id: str
+    direction_id: str
+
+
+class PlanwiseSuggestion(BaseModel):
+    description: str
+    optional: bool = True
+
+
+class PlanwiseSuggestResponse(BaseModel):
+    suggestions: list[PlanwiseSuggestion]
+
+
+# ---------------------------------------------------------------------------
+# Mood patterns
+# ---------------------------------------------------------------------------
+
+class MoodPatternResponse(BaseModel):
+    has_pattern: bool
+    summary: str | None = None
+    entry_count: int
+
+
+# ---------------------------------------------------------------------------
+# Memory management
+# ---------------------------------------------------------------------------
+
+class MemoryDeleteResponse(BaseModel):
+    deleted: bool

@@ -10,7 +10,9 @@ settings:
   base:
     SWIFT_VERSION: "5.9"
     TARGETED_DEVICE_FAMILY: "1"
+    # Fill in your 10-character Apple Team ID (Xcode → Preferences → Accounts)
     DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
 
 targets:
   CompanionAgent:
@@ -29,10 +31,16 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
         GENERATE_INFOPLIST_FILE: YES
+        # Allow plain HTTP only in DEBUG (simulator). Release uses HTTPS only.
         INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsLocalNetworking: YES
         MARKETING_VERSION: "1.0.0"
         CURRENT_PROJECT_VERSION: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      configs:
+        Debug:
+          INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsArbitraryLoads: YES
+        Release:
+          INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsArbitraryLoads: NO
     dependencies: []
 
 schemes:

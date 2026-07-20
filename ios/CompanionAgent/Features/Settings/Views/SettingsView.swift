@@ -14,6 +14,9 @@ struct SettingsView: View {
     @State private var showShareSheet = false
     @State private var shareItems: [Any] = []
     @State private var exportErrorMessage: String?
+    @State private var memories: [MemoryItem] = []
+    @State private var isLoadingMemories = false
+    @State private var showMemories = false
 
     private var theme: ThemeOption { ThemeOption(rawValue: themeRaw) ?? .blush }
 
@@ -62,23 +65,22 @@ struct SettingsView: View {
                 }
 
                 // MARK: Backend
-                sectionHeader("后端连接")
+                sectionHeader("连接")
                 card {
+                    infoRow(label: "用户 ID", value: APIConfig.userID)
+                    #if DEBUG
+                    cardDivider
                     settingsField(
-                        label: "API 地址",
+                        label: "API 地址 (Debug)",
                         placeholder: APIConfig.defaultBaseURLString,
                         text: $apiBaseURLOverride,
                         keyboardType: .URL
                     )
                     cardDivider
-                    settingsField(label: "用户 ID", placeholder: APIConfig.defaultUserID, text: $apiUserID, isMonospaced: true)
+                    settingsField(label: "覆盖用户 ID", placeholder: APIConfig.defaultUserID, text: $apiUserID, isMonospaced: true)
                     cardDivider
                     infoRow(label: "当前 API", value: APIConfig.baseURL.absoluteString)
-                    cardDivider
-                    Text("模拟器默认连 127.0.0.1。真机填 Mac 局域网 IP，例如 http://192.168.1.42:8000。")
-                        .font(.system(size: 11))
-                        .foregroundStyle(theme.textLight)
-                        .padding(14)
+                    #endif
                 }
 
                 // MARK: Data
@@ -109,12 +111,38 @@ struct SettingsView: View {
                     toggleRow(label: "暂停主动提醒（24小时）", isOn: $proactivePauseEnabled)
                 }
 
+                #if DEBUG
                 // MARK: Debug
                 sectionHeader("调试")
                 card {
                     toggleRow(label: "本地模拟聊天", isOn: $useMockChat)
                     cardDivider
                     toggleRow(label: "心情仅保存本机", isOn: $useLocalMood)
+                }
+                #endif
+
+                // MARK: Memory
+                sectionHeader("记忆管理")
+                card {
+                    Button {
+                        showMemories = true
+                        Task { await loadMemories() }
+                    } label: {
+                        HStack {
+                            Label("查看已保存的记忆", systemImage: "brain")
+                                .font(.system(size: 14))
+                                .foregroundStyle(theme.textPrimary)
+                            Spacer()
+                            if isLoadingMemories {
+                                ProgressView().tint(theme.primary)
+                            } else {
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(theme.textLight)
+                            }
+                        }
+                        .padding(14)
+                    }
                 }
 
                 // MARK: About
@@ -132,6 +160,12 @@ struct SettingsView: View {
         .sheet(isPresented: $showShareSheet) {
             ActivityShareSheet(items: shareItems)
         }
+        .sheet(isPresented: $showMemories) {
+            MemoryManagementSheet(memories: $memories, theme: theme) { memoryId in
+                await deleteMemory(id: memoryId)
+            }
+            .presentationDragIndicator(.visible)
+        }
         .alert("导出失败", isPresented: exportErrorPresented) {
             Button("好", role: .cancel) { exportErrorMessage = nil }
         } message: {
@@ -144,6 +178,35 @@ struct SettingsView: View {
             get: { exportErrorMessage != nil },
             set: { if !$0 { exportErrorMessage = nil } }
         )
+    }
+
+    private func loadMemories() async {
+        guard !isLoadingMemories else { return }
+        isLoadingMemories = true
+        defer { isLoadingMemories = false }
+        do {
+            struct MemoryListDTO: Decodable {
+                let memories: [MemoryDTO]
+                struct MemoryDTO: Decodable {
+                    let id: String
+                    let memory_key: String
+                    let memory_value: String
+                }
+            }
+            let dto: MemoryListDTO = try await APIClient().get(
+                "/memory",
+                query: ["user_id": apiUserID],
+                as: MemoryListDTO.self
+            )
+            memories = dto.memories.map { MemoryItem(id: $0.id, key: $0.memory_key, value: $0.memory_value) }
+        } catch {}
+    }
+
+    private func deleteMemory(id: String) async {
+        do {
+            try await APIClient().delete("/memory/\(id)", query: ["user_id": apiUserID])
+        } catch {}
+        memories.removeAll { $0.id == id }
     }
 
     private func exportAllMessages() async {
@@ -257,6 +320,62 @@ struct SettingsView: View {
         }
         .tint(theme.primary)
         .padding(14)
+    }
+}
+
+// MARK: - Memory types
+
+struct MemoryItem: Identifiable {
+    let id: String
+    let key: String
+    let value: String
+}
+
+private struct MemoryManagementSheet: View {
+    @Binding var memories: [MemoryItem]
+    let theme: ThemeOption
+    let onDelete: (String) async -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if memories.isEmpty {
+                    Text("没有保存的记忆").foregroundStyle(theme.textLight).font(.system(size: 14))
+                        .listRowBackground(Color.clear)
+                } else {
+                    ForEach(memories) { item in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(item.key)
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundStyle(theme.textLight)
+                            Text(item.value)
+                                .font(.system(size: 13))
+                                .foregroundStyle(theme.textPrimary)
+                                .lineLimit(3)
+                        }
+                        .padding(.vertical, 2)
+                        .listRowBackground(theme.cardBg)
+                    }
+                    .onDelete { indexSet in
+                        for index in indexSet {
+                            let item = memories[index]
+                            Task { await onDelete(item.id) }
+                        }
+                    }
+                }
+            }
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(theme.bg.ignoresSafeArea())
+            .navigationTitle("已保存的记忆")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("完成") { dismiss() }.foregroundStyle(theme.primary)
+                }
+            }
+        }
     }
 }
 

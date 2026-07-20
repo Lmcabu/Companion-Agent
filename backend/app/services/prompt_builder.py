@@ -56,11 +56,20 @@ def _normalize_name_value(value: str) -> str:
     return match.group(1).strip() if match else ""
 
 
-def memories_for_prompt(memories: dict[str, str]) -> dict[str, str]:
+_COMPANION_EXCLUDED_PREFIXES = frozenset({"reflection.", "planwise."})
+
+
+def memories_for_prompt(
+    memories: dict[str, str],
+    *,
+    exclude_prefixes: frozenset[str] = _COMPANION_EXCLUDED_PREFIXES,
+) -> dict[str, str]:
     return {
         key: value
         for key, value in memories.items()
-        if key not in _PROMPT_INLINE_MEMORY_KEYS and value.strip()
+        if key not in _PROMPT_INLINE_MEMORY_KEYS
+        and value.strip()
+        and not any(key.startswith(p) for p in exclude_prefixes)
     }
 
 

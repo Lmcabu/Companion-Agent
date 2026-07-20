@@ -40,6 +40,50 @@ class MockOpenAIService(OpenAIService):
         }
         return templates.get(time_of_day, "老婆，我在呢。")
 
+    def structure_mood_entry(self, text: str, memories: dict) -> dict:
+        _ = (text, memories)
+        return {
+            "possible_trigger": "mock trigger",
+            "possible_need": "mock need",
+            "thought_expressed": "mock thought",
+            "observation": "mock observation",
+        }
+
+    def generate_planwise_suggestions(
+        self, *, direction: str, confirmed_insights: list, memories: dict
+    ) -> list:
+        _ = (direction, confirmed_insights, memories)
+        return [
+            {"description": "先注意一下，当你想到这个方向时，心里是什么感觉。", "optional": True},
+            {"description": "花五分钟写下一个可能的小步骤。", "optional": True},
+            {"description": "现在什么都不做，只是留意。", "optional": True},
+        ]
+
+    def summarize_mood_patterns(self, entries: list, memories: dict) -> str | None:
+        _ = (entries, memories)
+        if len(entries) >= 5:
+            return "最近几次记录中，焦虑情绪似乎在等待结果期间出现得较多。"
+        return None
+
+    def generate_reflection_turn(
+        self, *, journey_type: str, messages: list, memories: dict
+    ) -> dict:
+        _ = (journey_type, memories)
+        user_count = sum(1 for m in messages if m.get("role") == "user")
+        if user_count >= 4:
+            return {
+                "question": None,
+                "ready_for_hypothesis": True,
+                "hypothesis": {
+                    "statement": "A mock tentative belief.",
+                    "evidence": ["User mentioned struggle."],
+                    "counter_evidence": ["User also showed resilience."],
+                    "alternative_explanations": ["Could be situational stress."],
+                    "confidence": "medium",
+                },
+            }
+        return {"question": "能说说更多吗？", "ready_for_hypothesis": False, "hypothesis": None}
+
 
 @pytest.fixture
 def memory_store() -> InMemorySupabaseService:

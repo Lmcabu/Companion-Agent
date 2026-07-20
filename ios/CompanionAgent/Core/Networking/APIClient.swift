@@ -61,6 +61,26 @@ struct APIClient {
         try await request(path: path, query: [:], method: "POST", body: body, as: type)
     }
 
+    func patch<Body: Encodable, T: Decodable>(
+        _ path: String,
+        query: [String: String] = [:],
+        body: Body,
+        as type: T.Type
+    ) async throws -> T {
+        try await request(path: path, query: query, method: "PATCH", body: body, as: type)
+    }
+
+    func delete(_ path: String, query: [String: String] = [:]) async throws {
+        let url = try buildURL(path: path, query: query)
+        var req = URLRequest(url: url)
+        req.httpMethod = "DELETE"
+        let (_, response) = try await session.data(for: req)
+        guard let http = response as? HTTPURLResponse else { throw APIError.invalidResponse }
+        guard (200...299).contains(http.statusCode) else {
+            throw APIError.serverError(statusCode: http.statusCode, message: "delete failed")
+        }
+    }
+
     private func request<Body: Encodable, T: Decodable>(
         path: String,
         query: [String: String],

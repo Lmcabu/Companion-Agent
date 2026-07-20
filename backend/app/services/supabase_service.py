@@ -127,6 +127,103 @@ class SupabaseService:
     def list_all_user_ids(self) -> list[str]:
         raise NotImplementedError
 
+    # ------------------------------------------------------------------
+    # Mood Journal — extended
+    # ------------------------------------------------------------------
+
+    def list_mood_logs(self, user_id: str, limit: int = 30) -> list[dict[str, Any]]:
+        raise NotImplementedError
+
+    def update_mood_log(
+        self, log_id: str, user_id: str, updates: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        raise NotImplementedError
+
+    def delete_mood_log(self, log_id: str, user_id: str) -> bool:
+        raise NotImplementedError
+
+    # ------------------------------------------------------------------
+    # Reflection Studio
+    # ------------------------------------------------------------------
+
+    def create_reflection_session(
+        self, user_id: str, journey_type: str
+    ) -> dict[str, Any]:
+        raise NotImplementedError
+
+    def get_reflection_session(self, session_id: str) -> dict[str, Any] | None:
+        raise NotImplementedError
+
+    def append_reflection_message(
+        self, session_id: str, role: str, content: str
+    ) -> None:
+        raise NotImplementedError
+
+    def update_reflection_session_status(
+        self, session_id: str, status: str
+    ) -> None:
+        raise NotImplementedError
+
+    def add_reflection_hypothesis(
+        self,
+        *,
+        session_id: str,
+        user_id: str,
+        statement: str,
+        evidence: list[str],
+        counter_evidence: list[str],
+        alternative_explanations: list[str],
+        confidence: str,
+    ) -> dict[str, Any]:
+        raise NotImplementedError
+
+    def update_hypothesis_response(
+        self, hypothesis_id: str, user_response: str
+    ) -> dict[str, Any] | None:
+        raise NotImplementedError
+
+    def list_confirmed_insights(self, user_id: str) -> list[dict[str, Any]]:
+        raise NotImplementedError
+
+    def delete_insight(self, hypothesis_id: str, user_id: str) -> bool:
+        raise NotImplementedError
+
+    # ------------------------------------------------------------------
+    # Planwise
+    # ------------------------------------------------------------------
+
+    def create_planwise_direction(
+        self, user_id: str, direction: str, user_defined_meaning: str | None
+    ) -> dict[str, Any]:
+        raise NotImplementedError
+
+    def list_planwise_directions(self, user_id: str) -> list[dict[str, Any]]:
+        raise NotImplementedError
+
+    def update_planwise_direction(
+        self, direction_id: str, user_id: str, updates: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        raise NotImplementedError
+
+    def delete_planwise_direction(self, direction_id: str, user_id: str) -> bool:
+        raise NotImplementedError
+
+    def create_planwise_experiment(
+        self, direction_id: str, user_id: str, description: str, optional: bool
+    ) -> dict[str, Any]:
+        raise NotImplementedError
+
+    def list_planwise_experiments(self, direction_id: str) -> list[dict[str, Any]]:
+        raise NotImplementedError
+
+    def update_planwise_experiment(
+        self, experiment_id: str, user_id: str, updates: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        raise NotImplementedError
+
+    def delete_memory(self, memory_id: str, user_id: str) -> bool:
+        raise NotImplementedError
+
 
 class InMemorySupabaseService(SupabaseService):
     def __init__(self) -> None:
@@ -135,6 +232,10 @@ class InMemorySupabaseService(SupabaseService):
         self._messages: dict[str, list[dict[str, Any]]] = {}
         self._scheduled: list[dict[str, Any]] = []
         self._user_ids: set[str] = set()
+        self._reflection_sessions: list[dict[str, Any]] = []
+        self._reflection_hypotheses: list[dict[str, Any]] = []
+        self._planwise_directions: list[dict[str, Any]] = []
+        self._planwise_experiments: list[dict[str, Any]] = []
 
     def upsert_memory(
         self, user_id: str, memory_key: str, memory_value: str
@@ -337,6 +438,219 @@ class InMemorySupabaseService(SupabaseService):
 
     def list_all_user_ids(self) -> list[str]:
         return list(self._user_ids)
+
+    # ------------------------------------------------------------------
+    # Mood Journal — extended (InMemory)
+    # ------------------------------------------------------------------
+
+    def list_mood_logs(self, user_id: str, limit: int = 30) -> list[dict[str, Any]]:
+        logs = sorted(
+            [m for m in self._mood_logs.get(user_id, [])],
+            key=lambda m: m["created_at"],
+            reverse=True,
+        )
+        return logs[:limit]
+
+    def update_mood_log(
+        self, log_id: str, user_id: str, updates: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        for log in self._mood_logs.get(user_id, []):
+            if str(log["id"]) == log_id:
+                log.update(updates)
+                return log
+        return None
+
+    def delete_mood_log(self, log_id: str, user_id: str) -> bool:
+        logs = self._mood_logs.get(user_id, [])
+        before = len(logs)
+        self._mood_logs[user_id] = [m for m in logs if str(m["id"]) != log_id]
+        return len(self._mood_logs[user_id]) < before
+
+    # ------------------------------------------------------------------
+    # Reflection Studio (InMemory)
+    # ------------------------------------------------------------------
+
+    def create_reflection_session(
+        self, user_id: str, journey_type: str
+    ) -> dict[str, Any]:
+        self._user_ids.add(user_id)
+        now = datetime.now(UTC)
+        session: dict[str, Any] = {
+            "id": str(uuid4()),
+            "user_id": user_id,
+            "journey_type": journey_type,
+            "status": "active",
+            "messages": [],
+            "created_at": now,
+            "updated_at": now,
+        }
+        self._reflection_sessions.append(session)
+        return session
+
+    def get_reflection_session(self, session_id: str) -> dict[str, Any] | None:
+        for s in self._reflection_sessions:
+            if s["id"] == session_id:
+                s["hypotheses"] = [
+                    h for h in self._reflection_hypotheses if h["session_id"] == session_id
+                ]
+                return s
+        return None
+
+    def append_reflection_message(
+        self, session_id: str, role: str, content: str
+    ) -> None:
+        for s in self._reflection_sessions:
+            if s["id"] == session_id:
+                s["messages"].append(
+                    {"role": role, "content": content, "created_at": datetime.now(UTC).isoformat()}
+                )
+                s["updated_at"] = datetime.now(UTC)
+                return
+
+    def update_reflection_session_status(self, session_id: str, status: str) -> None:
+        for s in self._reflection_sessions:
+            if s["id"] == session_id:
+                s["status"] = status
+                s["updated_at"] = datetime.now(UTC)
+                return
+
+    def add_reflection_hypothesis(
+        self,
+        *,
+        session_id: str,
+        user_id: str,
+        statement: str,
+        evidence: list[str],
+        counter_evidence: list[str],
+        alternative_explanations: list[str],
+        confidence: str,
+    ) -> dict[str, Any]:
+        h: dict[str, Any] = {
+            "id": str(uuid4()),
+            "session_id": session_id,
+            "user_id": user_id,
+            "statement": statement,
+            "evidence": evidence,
+            "counter_evidence": counter_evidence,
+            "alternative_explanations": alternative_explanations,
+            "confidence": confidence,
+            "user_response": "not_reviewed",
+            "created_at": datetime.now(UTC),
+        }
+        self._reflection_hypotheses.append(h)
+        return h
+
+    def update_hypothesis_response(
+        self, hypothesis_id: str, user_response: str
+    ) -> dict[str, Any] | None:
+        for h in self._reflection_hypotheses:
+            if h["id"] == hypothesis_id:
+                h["user_response"] = user_response
+                return h
+        return None
+
+    def list_confirmed_insights(self, user_id: str) -> list[dict[str, Any]]:
+        return [
+            h for h in self._reflection_hypotheses
+            if h["user_id"] == user_id
+            and h["user_response"] in ("confirmed", "partly_confirmed")
+        ]
+
+    def delete_insight(self, hypothesis_id: str, user_id: str) -> bool:
+        before = len(self._reflection_hypotheses)
+        self._reflection_hypotheses = [
+            h for h in self._reflection_hypotheses
+            if not (h["id"] == hypothesis_id and h["user_id"] == user_id)
+        ]
+        return len(self._reflection_hypotheses) < before
+
+    # ------------------------------------------------------------------
+    # Planwise (InMemory)
+    # ------------------------------------------------------------------
+
+    def create_planwise_direction(
+        self, user_id: str, direction: str, user_defined_meaning: str | None
+    ) -> dict[str, Any]:
+        self._user_ids.add(user_id)
+        now = datetime.now(UTC)
+        d: dict[str, Any] = {
+            "id": str(uuid4()),
+            "user_id": user_id,
+            "direction": direction,
+            "user_defined_meaning": user_defined_meaning,
+            "status": "active",
+            "created_at": now,
+            "updated_at": now,
+        }
+        self._planwise_directions.append(d)
+        return d
+
+    def list_planwise_directions(self, user_id: str) -> list[dict[str, Any]]:
+        return sorted(
+            [d for d in self._planwise_directions if d["user_id"] == user_id],
+            key=lambda d: d["created_at"],
+            reverse=True,
+        )
+
+    def update_planwise_direction(
+        self, direction_id: str, user_id: str, updates: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        for d in self._planwise_directions:
+            if d["id"] == direction_id and d["user_id"] == user_id:
+                d.update(updates)
+                d["updated_at"] = datetime.now(UTC)
+                return d
+        return None
+
+    def delete_planwise_direction(self, direction_id: str, user_id: str) -> bool:
+        before = len(self._planwise_directions)
+        self._planwise_directions = [
+            d for d in self._planwise_directions
+            if not (d["id"] == direction_id and d["user_id"] == user_id)
+        ]
+        return len(self._planwise_directions) < before
+
+    def create_planwise_experiment(
+        self, direction_id: str, user_id: str, description: str, optional: bool
+    ) -> dict[str, Any]:
+        now = datetime.now(UTC)
+        e: dict[str, Any] = {
+            "id": str(uuid4()),
+            "direction_id": direction_id,
+            "user_id": user_id,
+            "description": description,
+            "optional": optional,
+            "status": "not_started",
+            "reflection": None,
+            "created_at": now,
+            "updated_at": now,
+        }
+        self._planwise_experiments.append(e)
+        return e
+
+    def list_planwise_experiments(self, direction_id: str) -> list[dict[str, Any]]:
+        return [e for e in self._planwise_experiments if e["direction_id"] == direction_id]
+
+    def update_planwise_experiment(
+        self, experiment_id: str, user_id: str, updates: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        for e in self._planwise_experiments:
+            if e["id"] == experiment_id and e["user_id"] == user_id:
+                e.update(updates)
+                e["updated_at"] = datetime.now(UTC)
+                return e
+        return None
+
+    def delete_memory(self, memory_id: str, user_id: str) -> bool:
+        key = next(
+            (k for k, v in self._memories.items()
+             if str(v.get("id", "")) == memory_id and k[0] == user_id),
+            None,
+        )
+        if key:
+            del self._memories[key]
+            return True
+        return False
 
 
 class SupabasePersistence(SupabaseService):
@@ -697,6 +1011,331 @@ class SupabasePersistence(SupabaseService):
     def list_all_user_ids(self) -> list[str]:
         result = self._client.table("users").select("id").execute()
         return [r["id"] for r in result.data or []]
+
+    # ------------------------------------------------------------------
+    # Mood Journal — extended (Supabase)
+    # ------------------------------------------------------------------
+
+    def list_mood_logs(self, user_id: str, limit: int = 30) -> list[dict[str, Any]]:
+        result = (
+            self._client.table("mood_logs")
+            .select("*")
+            .eq("user_id", user_id)
+            .order("created_at", desc=True)
+            .limit(limit)
+            .execute()
+        )
+        return result.data or []
+
+    def update_mood_log(
+        self, log_id: str, user_id: str, updates: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        result = (
+            self._client.table("mood_logs")
+            .update(updates)
+            .eq("id", log_id)
+            .eq("user_id", user_id)
+            .execute()
+        )
+        rows = result.data or []
+        return rows[0] if rows else None
+
+    def delete_mood_log(self, log_id: str, user_id: str) -> bool:
+        result = (
+            self._client.table("mood_logs")
+            .delete()
+            .eq("id", log_id)
+            .eq("user_id", user_id)
+            .execute()
+        )
+        return bool(result.data)
+
+    # ------------------------------------------------------------------
+    # Reflection Studio (Supabase)
+    # ------------------------------------------------------------------
+
+    def create_reflection_session(
+        self, user_id: str, journey_type: str
+    ) -> dict[str, Any]:
+        import json as _json
+
+        self._ensure_user(user_id)
+        now = datetime.now(UTC).isoformat()
+        row_id = str(uuid4())
+        self._client.table("reflection_sessions").insert(
+            {
+                "id": row_id,
+                "user_id": user_id,
+                "journey_type": journey_type,
+                "status": "active",
+                "messages": _json.dumps([]),
+                "created_at": now,
+                "updated_at": now,
+            }
+        ).execute()
+        return {
+            "id": row_id,
+            "user_id": user_id,
+            "journey_type": journey_type,
+            "status": "active",
+            "messages": [],
+            "created_at": _parse_ts(now),
+            "updated_at": _parse_ts(now),
+        }
+
+    def get_reflection_session(self, session_id: str) -> dict[str, Any] | None:
+        import json as _json
+
+        result = (
+            self._client.table("reflection_sessions")
+            .select("*")
+            .eq("id", session_id)
+            .limit(1)
+            .execute()
+        )
+        rows = result.data or []
+        if not rows:
+            return None
+        row = rows[0]
+        if isinstance(row.get("messages"), str):
+            row["messages"] = _json.loads(row["messages"])
+        hyp_result = (
+            self._client.table("reflection_hypotheses")
+            .select("*")
+            .eq("session_id", session_id)
+            .order("created_at")
+            .execute()
+        )
+        row["hypotheses"] = hyp_result.data or []
+        return row
+
+    def append_reflection_message(
+        self, session_id: str, role: str, content: str
+    ) -> None:
+        import json as _json
+
+        session = self.get_reflection_session(session_id)
+        if not session:
+            return
+        msgs = list(session.get("messages") or [])
+        msgs.append({"role": role, "content": content, "created_at": datetime.now(UTC).isoformat()})
+        now = datetime.now(UTC).isoformat()
+        self._client.table("reflection_sessions").update(
+            {"messages": _json.dumps(msgs), "updated_at": now}
+        ).eq("id", session_id).execute()
+
+    def update_reflection_session_status(self, session_id: str, status: str) -> None:
+        self._client.table("reflection_sessions").update(
+            {"status": status, "updated_at": datetime.now(UTC).isoformat()}
+        ).eq("id", session_id).execute()
+
+    def add_reflection_hypothesis(
+        self,
+        *,
+        session_id: str,
+        user_id: str,
+        statement: str,
+        evidence: list[str],
+        counter_evidence: list[str],
+        alternative_explanations: list[str],
+        confidence: str,
+    ) -> dict[str, Any]:
+        import json as _json
+
+        row_id = str(uuid4())
+        now = datetime.now(UTC).isoformat()
+        self._client.table("reflection_hypotheses").insert(
+            {
+                "id": row_id,
+                "session_id": session_id,
+                "user_id": user_id,
+                "statement": statement,
+                "evidence": _json.dumps(evidence),
+                "counter_evidence": _json.dumps(counter_evidence),
+                "alternative_explanations": _json.dumps(alternative_explanations),
+                "confidence": confidence,
+                "user_response": "not_reviewed",
+                "created_at": now,
+            }
+        ).execute()
+        return {
+            "id": row_id,
+            "session_id": session_id,
+            "user_id": user_id,
+            "statement": statement,
+            "evidence": evidence,
+            "counter_evidence": counter_evidence,
+            "alternative_explanations": alternative_explanations,
+            "confidence": confidence,
+            "user_response": "not_reviewed",
+        }
+
+    def update_hypothesis_response(
+        self, hypothesis_id: str, user_response: str
+    ) -> dict[str, Any] | None:
+        result = (
+            self._client.table("reflection_hypotheses")
+            .update({"user_response": user_response})
+            .eq("id", hypothesis_id)
+            .execute()
+        )
+        rows = result.data or []
+        return rows[0] if rows else None
+
+    def list_confirmed_insights(self, user_id: str) -> list[dict[str, Any]]:
+        import json as _json
+
+        result = (
+            self._client.table("reflection_hypotheses")
+            .select("*")
+            .eq("user_id", user_id)
+            .in_("user_response", ["confirmed", "partly_confirmed"])
+            .order("created_at", desc=True)
+            .execute()
+        )
+        rows = result.data or []
+        for row in rows:
+            for field in ("evidence", "counter_evidence", "alternative_explanations"):
+                if isinstance(row.get(field), str):
+                    row[field] = _json.loads(row[field])
+        return rows
+
+    def delete_insight(self, hypothesis_id: str, user_id: str) -> bool:
+        result = (
+            self._client.table("reflection_hypotheses")
+            .delete()
+            .eq("id", hypothesis_id)
+            .eq("user_id", user_id)
+            .execute()
+        )
+        return bool(result.data)
+
+    # ------------------------------------------------------------------
+    # Planwise (Supabase)
+    # ------------------------------------------------------------------
+
+    def create_planwise_direction(
+        self, user_id: str, direction: str, user_defined_meaning: str | None
+    ) -> dict[str, Any]:
+        self._ensure_user(user_id)
+        now = datetime.now(UTC).isoformat()
+        row_id = str(uuid4())
+        self._client.table("planwise_directions").insert(
+            {
+                "id": row_id,
+                "user_id": user_id,
+                "direction": direction,
+                "user_defined_meaning": user_defined_meaning,
+                "status": "active",
+                "created_at": now,
+                "updated_at": now,
+            }
+        ).execute()
+        return {
+            "id": row_id,
+            "user_id": user_id,
+            "direction": direction,
+            "user_defined_meaning": user_defined_meaning,
+            "status": "active",
+            "created_at": _parse_ts(now),
+        }
+
+    def list_planwise_directions(self, user_id: str) -> list[dict[str, Any]]:
+        result = (
+            self._client.table("planwise_directions")
+            .select("*")
+            .eq("user_id", user_id)
+            .order("created_at", desc=True)
+            .execute()
+        )
+        return result.data or []
+
+    def update_planwise_direction(
+        self, direction_id: str, user_id: str, updates: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        updates["updated_at"] = datetime.now(UTC).isoformat()
+        result = (
+            self._client.table("planwise_directions")
+            .update(updates)
+            .eq("id", direction_id)
+            .eq("user_id", user_id)
+            .execute()
+        )
+        rows = result.data or []
+        return rows[0] if rows else None
+
+    def delete_planwise_direction(self, direction_id: str, user_id: str) -> bool:
+        result = (
+            self._client.table("planwise_directions")
+            .delete()
+            .eq("id", direction_id)
+            .eq("user_id", user_id)
+            .execute()
+        )
+        return bool(result.data)
+
+    def create_planwise_experiment(
+        self, direction_id: str, user_id: str, description: str, optional: bool
+    ) -> dict[str, Any]:
+        now = datetime.now(UTC).isoformat()
+        row_id = str(uuid4())
+        self._client.table("planwise_experiments").insert(
+            {
+                "id": row_id,
+                "direction_id": direction_id,
+                "user_id": user_id,
+                "description": description,
+                "optional": optional,
+                "status": "not_started",
+                "reflection": None,
+                "created_at": now,
+                "updated_at": now,
+            }
+        ).execute()
+        return {
+            "id": row_id,
+            "direction_id": direction_id,
+            "user_id": user_id,
+            "description": description,
+            "optional": optional,
+            "status": "not_started",
+            "reflection": None,
+            "created_at": _parse_ts(now),
+        }
+
+    def list_planwise_experiments(self, direction_id: str) -> list[dict[str, Any]]:
+        result = (
+            self._client.table("planwise_experiments")
+            .select("*")
+            .eq("direction_id", direction_id)
+            .order("created_at")
+            .execute()
+        )
+        return result.data or []
+
+    def update_planwise_experiment(
+        self, experiment_id: str, user_id: str, updates: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        updates["updated_at"] = datetime.now(UTC).isoformat()
+        result = (
+            self._client.table("planwise_experiments")
+            .update(updates)
+            .eq("id", experiment_id)
+            .eq("user_id", user_id)
+            .execute()
+        )
+        rows = result.data or []
+        return rows[0] if rows else None
+
+    def delete_memory(self, memory_id: str, user_id: str) -> bool:
+        result = (
+            self._client.table("memories")
+            .delete()
+            .eq("id", memory_id)
+            .eq("user_id", user_id)
+            .execute()
+        )
+        return bool(result.data)
 
 
 def _parse_ts(value: str | datetime) -> datetime:
