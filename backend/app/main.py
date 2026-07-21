@@ -18,7 +18,7 @@ async def lifespan(app: FastAPI):
     stop_scheduler()
 
 
-app = FastAPI(title="Companion Agent API", version="0.1.0-mvp", lifespan=lifespan)
+app = FastAPI(title="Bellis API", version="1.0.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,

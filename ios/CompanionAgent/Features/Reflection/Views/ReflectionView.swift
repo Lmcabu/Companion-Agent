@@ -15,7 +15,7 @@ struct ReflectionView: View {
                 }
                 .padding()
             }
-            .navigationTitle("探索")
+            .navigationTitle(Brand.Module.reflect)
             .navigationBarTitleDisplayMode(.large)
             .background(theme.bg.ignoresSafeArea())
             .navigationDestination(item: $selectedJourney) { journey in

@@ -108,6 +108,8 @@ class OpenAIService:
         recent_messages: list[dict[str, Any]] | None = None,
         guide_hits: list[dict[str, Any]] | None = None,
         safety_mode: str | None = None,
+        selected_memories: list[dict[str, Any]] | None = None,
+        narrative_summary: str | None = None,
     ) -> list[str]:
         system_prompt = build_system_prompt(
             mode=mode,
@@ -116,6 +118,8 @@ class OpenAIService:
             recent_messages=recent_messages,
             guide_hits=guide_hits,
             safety_mode=safety_mode,
+            selected_memories=selected_memories,
+            narrative_summary=narrative_summary,
         )
         messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
         for row in (recent_messages or [])[-20:]:
@@ -134,6 +138,36 @@ class OpenAIService:
         )
         raw = (response.choices[0].message.content or "").strip()
         return self._parse_bubbles(raw, memories)
+
+    def extract_memory_candidates(
+        self, *, user_message: str, assistant_reply: str
+    ) -> list[dict[str, Any]]:
+        from app.services.memory_extractor import MEMORY_EXTRACT_SYSTEM
+
+        client = self._get_client()
+        response = client.chat.completions.create(
+            model=self._model,
+            messages=[
+                {"role": "system", "content": MEMORY_EXTRACT_SYSTEM},
+                {
+                    "role": "user",
+                    "content": (
+                        f"User message:\n{user_message}\n\n"
+                        f"Assistant reply (context only):\n{assistant_reply[:400]}"
+                    ),
+                },
+            ],
+            temperature=0.2,
+            max_tokens=250,
+        )
+        raw = (response.choices[0].message.content or "").strip()
+        try:
+            start = raw.index("[")
+            end = raw.rindex("]") + 1
+            data = json.loads(raw[start:end])
+            return data if isinstance(data, list) else []
+        except (ValueError, json.JSONDecodeError):
+            return []
 
     def generate_proactive_bubbles(
         self,
@@ -263,7 +297,6 @@ class OpenAIService:
             reply = reply[: max_len - 1] + "…"
         return reply
 
-
     def generate_planwise_suggestions(
         self,
         *,
@@ -273,7 +306,11 @@ class OpenAIService:
     ) -> list[dict[str, Any]]:
         """Return 3-4 gentle experiment options for a Planwise direction."""
         preferred = resolve_preferred_name(memories)
-        insight_lines = "\n".join(f"- {i}" for i in confirmed_insights[:3]) if confirmed_insights else "None yet."
+        insight_lines = (
+            "\n".join(f"- {i}" for i in confirmed_insights[:3])
+            if confirmed_insights
+            else "None yet."
+        )
         system = (
             f"You are a gentle life navigation guide for {preferred}.\n"
             "Generate 3-4 small, optional experiments for a direction.\n"
@@ -293,7 +330,10 @@ class OpenAIService:
             model=self._model,
             messages=[
                 {"role": "system", "content": system},
-                {"role": "user", "content": "Generate gentle options for this direction."},
+                {
+                    "role": "user",
+                    "content": "Generate gentle options for this direction.",
+                },
             ],
             temperature=0.8,
             max_tokens=300,
@@ -304,7 +344,12 @@ class OpenAIService:
             end = raw.rindex("]") + 1
             return json.loads(raw[start:end])
         except (ValueError, json.JSONDecodeError):
-            return [{"description": "先注意一下，当你想到这个方向时，心里是什么感觉。", "optional": True}]
+            return [
+                {
+                    "description": "先注意一下，当你想到这个方向时，心里是什么感觉。",
+                    "optional": True,
+                }
+            ]
 
     def summarize_mood_patterns(
         self, entries: list[dict[str, Any]], memories: dict[str, str]
@@ -315,7 +360,10 @@ class OpenAIService:
         preferred = resolve_preferred_name(memories)
         lines = []
         for e in entries[:20]:
-            parts = [f"score={e.get('mood_score')}", f"source={e.get('anxiety_source')}"]
+            parts = [
+                f"score={e.get('mood_score')}",
+                f"source={e.get('anxiety_source')}",
+            ]
             if e.get("note"):
                 parts.append(f"note={e['note'][:80]}")
             lines.append(", ".join(parts))
@@ -327,14 +375,19 @@ class OpenAIService:
             "- Do not diagnose or pathologize\n"
             "- Keep it under 3 sentences\n"
             "- Return null if no clear pattern exists\n"
-            "- Reply in Chinese\n"
+            "- Match the language of the user's mood notes when present; "
+            "otherwise use English\n"
         )
         client = self._get_client()
         response = client.chat.completions.create(
             model=self._model,
             messages=[
                 {"role": "system", "content": system},
-                {"role": "user", "content": f"Recent mood entries for {preferred}:\n" + "\n".join(lines)},
+                {
+                    "role": "user",
+                    "content": f"Recent mood entries for {preferred}:\n"
+                    + "\n".join(lines),
+                },
             ],
             temperature=0.4,
             max_tokens=150,
@@ -438,7 +491,11 @@ class OpenAIService:
             end = raw.rindex("}") + 1
             return json.loads(raw[start:end])
         except (ValueError, json.JSONDecodeError):
-            return {"question": "能说说更多吗？", "ready_for_hypothesis": False, "hypothesis": None}
+            return {
+                "question": "能说说更多吗？",
+                "ready_for_hypothesis": False,
+                "hypothesis": None,
+            }
 
 
 def get_openai_service() -> OpenAIService:

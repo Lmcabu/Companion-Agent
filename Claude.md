@@ -1,7 +1,7 @@
-# Companion Agent — Claude Instructions
+# Bellis — Claude Instructions
 
 ## Project Overview
-Private iOS companion agent app. SwiftUI frontend + FastAPI backend + Supabase Postgres + OpenAI API.
+Bellis — private emotional companion iOS app. SwiftUI frontend + FastAPI backend + Supabase Postgres + OpenAI API.
 
 ## Architecture
 - **Backend:** FastAPI at `backend/app/`, Python venv at `backend/.venv`

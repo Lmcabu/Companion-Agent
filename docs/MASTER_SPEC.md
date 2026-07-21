@@ -1,4 +1,4 @@
-# Personal Companion Agent iOS App - Master Spec
+# Bellis — Master Spec
 
 ## 1. Product Vision
 This is a private emotional companion agent that chats with the user, remembers preferences, detects emotional context, and sends gentle proactive check-ins through iOS push notifications.

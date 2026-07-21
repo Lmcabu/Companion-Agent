@@ -53,6 +53,7 @@ private struct ChatViewContent: View {
             }
         }
         .task {
+            await TimezoneSync.syncIfNeeded()
             if viewModel.messages.isEmpty { await viewModel.loadMessages() }
             await viewModel.fetchPendingProactive()
         }
@@ -75,6 +76,30 @@ private struct ChatViewContent: View {
             Button("好", role: .cancel) { exportErrorMessage = nil }
         } message: {
             Text(exportErrorMessage ?? "")
+        }
+        .confirmationDialog(
+            "Remember this?",
+            isPresented: Binding(
+                get: { !viewModel.pendingProposals.isEmpty },
+                set: { if !$0 { viewModel.dismissProposals() } }
+            ),
+            titleVisibility: .visible
+        ) {
+            if let proposal = viewModel.pendingProposals.first {
+                Button("Yes, remember") {
+                    Task { await viewModel.confirmProposal(proposal) }
+                }
+                Button("No", role: .destructive) {
+                    Task { await viewModel.rejectProposal(proposal) }
+                }
+                Button("Decide later", role: .cancel) {
+                    viewModel.dismissProposals()
+                }
+            }
+        } message: {
+            if let proposal = viewModel.pendingProposals.first {
+                Text("\(proposal.kind): \(proposal.content)")
+            }
         }
     }
 

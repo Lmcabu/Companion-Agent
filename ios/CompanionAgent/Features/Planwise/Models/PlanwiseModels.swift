@@ -1,6 +1,6 @@
 import Foundation
 
-struct PlanwiseDirection: Identifiable {
+struct PlanwiseDirection: Identifiable, Hashable {
     let id: String
     let direction: String
     let userDefinedMeaning: String?

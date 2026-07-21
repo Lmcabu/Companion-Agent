@@ -1,6 +1,6 @@
 import Foundation
 
-enum ReflectionJourneyType: String, CaseIterable, Identifiable {
+enum ReflectionJourneyType: String, CaseIterable, Identifiable, Hashable {
     case limitingBelief = "limiting_belief"
     case patterns = "patterns"
     case outsideView = "outside_view"

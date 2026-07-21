@@ -68,6 +68,8 @@ struct SettingsView: View {
                 sectionHeader("连接")
                 card {
                     infoRow(label: "用户 ID", value: APIConfig.userID)
+                    cardDivider
+                    infoRow(label: "时区", value: TimeZone.current.identifier)
                     #if DEBUG
                     cardDivider
                     settingsField(
@@ -129,7 +131,7 @@ struct SettingsView: View {
                         Task { await loadMemories() }
                     } label: {
                         HStack {
-                            Label("查看已保存的记忆", systemImage: "brain")
+                            Label("Bellis remembers", systemImage: "brain")
                                 .font(.system(size: 14))
                                 .foregroundStyle(theme.textPrimary)
                             Spacer()
@@ -148,9 +150,22 @@ struct SettingsView: View {
                 // MARK: About
                 sectionHeader("关于")
                 card {
-                    infoRow(label: "版本", value: "1.0.0 (MVP)")
-                    cardDivider
-                    infoRow(label: "Build", value: AppBuildInfo.label)
+                    VStack(alignment: .leading, spacing: 0) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(Brand.name)
+                                .font(.system(size: 15, weight: .medium, design: .serif))
+                                .foregroundStyle(theme.textPrimary)
+                            Text(Brand.philosophy)
+                                .font(.system(size: 12, design: .serif))
+                                .foregroundStyle(theme.textLight)
+                                .italic()
+                        }
+                        .padding(14)
+                        cardDivider
+                        infoRow(label: "版本", value: "1.0.0")
+                        cardDivider
+                        infoRow(label: "Build", value: AppBuildInfo.label)
+                    }
                 }
 
                 Spacer(minLength: 40)
@@ -171,6 +186,9 @@ struct SettingsView: View {
         } message: {
             Text(exportErrorMessage ?? "")
         }
+        .task {
+            await TimezoneSync.syncIfNeeded()
+        }
     }
 
     private var exportErrorPresented: Binding<Bool> {
@@ -185,6 +203,40 @@ struct SettingsView: View {
         isLoadingMemories = true
         defer { isLoadingMemories = false }
         do {
+            struct MemoryItemListDTO: Decodable {
+                let items: [ItemDTO]
+                struct ItemDTO: Decodable {
+                    let id: String
+                    let kind: String
+                    let key: String?
+                    let content: String
+                    let scope: [String]
+                    let status: String
+                    let confirmedByUser: Bool?
+
+                    enum CodingKeys: String, CodingKey {
+                        case id, kind, key, content, scope, status
+                        case confirmedByUser = "confirmed_by_user"
+                    }
+                }
+            }
+            let dto: MemoryItemListDTO = try await APIClient().get(
+                "/memory/items",
+                query: ["user_id": APIConfig.userID],
+                as: MemoryItemListDTO.self
+            )
+            memories = dto.items.map {
+                MemoryItem(
+                    id: $0.id,
+                    key: $0.key ?? $0.kind,
+                    value: $0.content,
+                    kind: $0.kind,
+                    status: $0.status,
+                    scope: $0.scope.joined(separator: ", ")
+                )
+            }
+        } catch {
+            // Fallback to legacy key/value list if items endpoint unavailable.
             struct MemoryListDTO: Decodable {
                 let memories: [MemoryDTO]
                 struct MemoryDTO: Decodable {
@@ -193,19 +245,24 @@ struct SettingsView: View {
                     let memory_value: String
                 }
             }
-            let dto: MemoryListDTO = try await APIClient().get(
+            if let dto: MemoryListDTO = try? await APIClient().get(
                 "/memory",
-                query: ["user_id": apiUserID],
+                query: ["user_id": APIConfig.userID],
                 as: MemoryListDTO.self
-            )
-            memories = dto.memories.map { MemoryItem(id: $0.id, key: $0.memory_key, value: $0.memory_value) }
-        } catch {}
+            ) {
+                memories = dto.memories.map {
+                    MemoryItem(id: $0.id, key: $0.memory_key, value: $0.memory_value)
+                }
+            }
+        }
     }
 
     private func deleteMemory(id: String) async {
         do {
-            try await APIClient().delete("/memory/\(id)", query: ["user_id": apiUserID])
-        } catch {}
+            try await APIClient().delete("/memory/items/\(id)", query: ["user_id": APIConfig.userID])
+        } catch {
+            try? await APIClient().delete("/memory/\(id)", query: ["user_id": APIConfig.userID])
+        }
         memories.removeAll { $0.id == id }
     }
 
@@ -329,6 +386,9 @@ struct MemoryItem: Identifiable {
     let id: String
     let key: String
     let value: String
+    var kind: String = ""
+    var status: String = ""
+    var scope: String = ""
 }
 
 private struct MemoryManagementSheet: View {
@@ -341,18 +401,38 @@ private struct MemoryManagementSheet: View {
         NavigationStack {
             List {
                 if memories.isEmpty {
-                    Text("没有保存的记忆").foregroundStyle(theme.textLight).font(.system(size: 14))
+                    Text("No saved memories yet")
+                        .foregroundStyle(theme.textLight)
+                        .font(.system(size: 14))
                         .listRowBackground(Color.clear)
                 } else {
                     ForEach(memories) { item in
                         VStack(alignment: .leading, spacing: 4) {
+                            HStack(spacing: 8) {
+                                if !item.kind.isEmpty {
+                                    Text(item.kind)
+                                        .font(.system(size: 10, weight: .medium))
+                                        .foregroundStyle(theme.primaryDeep)
+                                }
+                                if !item.status.isEmpty {
+                                    Text(item.status)
+                                        .font(.system(size: 10))
+                                        .foregroundStyle(theme.textLight)
+                                }
+                                Spacer()
+                            }
                             Text(item.key)
                                 .font(.system(size: 11, design: .monospaced))
                                 .foregroundStyle(theme.textLight)
                             Text(item.value)
                                 .font(.system(size: 13))
                                 .foregroundStyle(theme.textPrimary)
-                                .lineLimit(3)
+                                .lineLimit(4)
+                            if !item.scope.isEmpty {
+                                Text("scope: \(item.scope)")
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(theme.textLight)
+                            }
                         }
                         .padding(.vertical, 2)
                         .listRowBackground(theme.cardBg)
@@ -368,11 +448,11 @@ private struct MemoryManagementSheet: View {
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
             .background(theme.bg.ignoresSafeArea())
-            .navigationTitle("已保存的记忆")
+            .navigationTitle("Bellis remembers")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("完成") { dismiss() }.foregroundStyle(theme.primary)
+                    Button("Done") { dismiss() }.foregroundStyle(theme.primary)
                 }
             }
         }

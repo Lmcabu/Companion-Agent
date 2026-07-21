@@ -20,7 +20,7 @@ struct PlanwiseView: View {
                     directionList
                 }
             }
-            .navigationTitle("导航")
+            .navigationTitle(Brand.Module.plan)
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

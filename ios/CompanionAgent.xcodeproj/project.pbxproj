@@ -16,6 +16,7 @@
 		20BB78A5CAAA9771E63047AA /* ReflectionRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A0A402D274BBD305CF5F3C7 /* ReflectionRepository.swift */; };
 		21CEFE195E5283A7C7409091 /* CompanionAgentApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A7D48E9923F73CC7DDB48E9 /* CompanionAgentApp.swift */; };
 		2D2667B8E61314057E0E3602 /* PlanwiseRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A675F207EAB21A248BF750B /* PlanwiseRepository.swift */; };
+		3285AA41B0F4489C293C7C59 /* Brand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 214B994094694CBE588972EF /* Brand.swift */; };
 		34863ED0EAC173EF9AEE6E21 /* Message.swift in Sources */ = {isa = PBXBuildFile; fileRef = A70BB67C56BF2CD0FF163750 /* Message.swift */; };
 		3FE27E3392ECD514D5CCA04A /* APIConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 649FE61579735759E5F4E7DB /* APIConfig.swift */; };
 		53C3AA3C722B910725966AB7 /* ReflectionSessionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E251F51D2F46A1027B2D098 /* ReflectionSessionView.swift */; };
@@ -33,8 +34,10 @@
 		979403365079D830CC974D78 /* PlanwiseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43634EBF78C620345947A31C /* PlanwiseView.swift */; };
 		9B5A1462A5603D5D961131DC /* AppTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC90161E15D7062689C13C6F /* AppTheme.swift */; };
 		9F7493FFFC785B1B9A9313AC /* PlanwiseModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3354B39226EFFC17D5F6FF1D /* PlanwiseModels.swift */; };
+		A14826C2A6C9F606B190B6FE /* TimezoneSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16ECDAD9642EA74BFAFE22BD /* TimezoneSync.swift */; };
 		A1E9707ACCEB4C801668A8A9 /* APIDTOs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0873F926870B972FED34F001 /* APIDTOs.swift */; };
 		A62B64C0B071B3A0505B4743 /* ReflectionSessionViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1B369835510B9602C09A09E /* ReflectionSessionViewModel.swift */; };
+		A7C7101F4144652C8937546A /* LanguagePickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE73A2C7F1F1A7C97E552BE1 /* LanguagePickerView.swift */; };
 		A92A43F20066D749D8856CC2 /* ChatViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DD4B346C9DA1875A1CB864B /* ChatViewModel.swift */; };
 		AE2C896844DF3F564F3F5AB5 /* KeychainUserID.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1269A2B66850A3724227850 /* KeychainUserID.swift */; };
 		BDF9E97DE4DE311006AC6D9B /* ReflectionSummaryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AC8D23BAB3CAD09E3F67765 /* ReflectionSummaryView.swift */; };
@@ -54,6 +57,8 @@
 		0A6160640EEBC24CAA77F3E8 /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
 		0E251F51D2F46A1027B2D098 /* ReflectionSessionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectionSessionView.swift; sourceTree = "<group>"; };
 		0EDE1EF0C926D896E0C79764 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		16ECDAD9642EA74BFAFE22BD /* TimezoneSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimezoneSync.swift; sourceTree = "<group>"; };
+		214B994094694CBE588972EF /* Brand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Brand.swift; sourceTree = "<group>"; };
 		2A0A402D274BBD305CF5F3C7 /* ReflectionRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectionRepository.swift; sourceTree = "<group>"; };
 		2A675F207EAB21A248BF750B /* PlanwiseRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanwiseRepository.swift; sourceTree = "<group>"; };
 		3057F9233BFEC87557EF356F /* AppBuildInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppBuildInfo.swift; sourceTree = "<group>"; };
@@ -90,6 +95,7 @@
 		BFFC9DE1CF5D41925D3FB8BD /* MockChatRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockChatRepository.swift; sourceTree = "<group>"; };
 		C1B369835510B9602C09A09E /* ReflectionSessionViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectionSessionViewModel.swift; sourceTree = "<group>"; };
 		D9BFC99DA04EB98E0DDB845E /* MoodTimelineViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoodTimelineViewModel.swift; sourceTree = "<group>"; };
+		DE73A2C7F1F1A7C97E552BE1 /* LanguagePickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanguagePickerView.swift; sourceTree = "<group>"; };
 		EE94492B4905EE14E49F894C /* ReflectionSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectionSession.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -205,6 +211,7 @@
 			isa = PBXGroup;
 			children = (
 				3057F9233BFEC87557EF356F /* AppBuildInfo.swift */,
+				214B994094694CBE588972EF /* Brand.swift */,
 				4892519BEFDA28F111123908 /* Networking */,
 				BC90C4CA90390EFE347370F2 /* Security */,
 				073808B66FBC522BB68311F1 /* Theme */,
@@ -236,6 +243,7 @@
 			children = (
 				7D5C694138F30A5DF63BD133 /* APIClient.swift */,
 				649FE61579735759E5F4E7DB /* APIConfig.swift */,
+				16ECDAD9642EA74BFAFE22BD /* TimezoneSync.swift */,
 			);
 			path = Networking;
 			sourceTree = "<group>";
@@ -360,6 +368,7 @@
 				115DCA0AB40E3B66AF39B6DE /* Chat */,
 				C5E179C83248DDCAB96EF8E9 /* Journal */,
 				11976E9AEAD32B90770A84CD /* Mood */,
+				C33EDDE3427F6AA4C5DE5BD4 /* Onboarding */,
 				D08FAF9AA0779C80422E2110 /* Planwise */,
 				5F0CF118E3B01897CD70E954 /* Profile */,
 				5F50812DB710F950CD8E7A7E /* Reflection */,
@@ -399,6 +408,14 @@
 				B1269A2B66850A3724227850 /* KeychainUserID.swift */,
 			);
 			path = Security;
+			sourceTree = "<group>";
+		};
+		C33EDDE3427F6AA4C5DE5BD4 /* Onboarding */ = {
+			isa = PBXGroup;
+			children = (
+				DE73A2C7F1F1A7C97E552BE1 /* LanguagePickerView.swift */,
+			);
+			path = Onboarding;
 			sourceTree = "<group>";
 		};
 		C5C88B44CC04CE96BAB96C0B /* Services */ = {
@@ -539,6 +556,7 @@
 				0852880F8663E2673B7D06CE /* ActivityShareSheet.swift in Sources */,
 				D7F397D17CDD1FF1256518CC /* AppBuildInfo.swift in Sources */,
 				9B5A1462A5603D5D961131DC /* AppTheme.swift in Sources */,
+				3285AA41B0F4489C293C7C59 /* Brand.swift in Sources */,
 				DB5F38944CBE353E1D4A16CC /* ChatMessageExporter.swift in Sources */,
 				BE8340DE12E066B1564B63F8 /* ChatRepository.swift in Sources */,
 				7D72773349D32898A3DC278C /* ChatRepositoryProvider.swift in Sources */,
@@ -547,6 +565,7 @@
 				21CEFE195E5283A7C7409091 /* CompanionAgentApp.swift in Sources */,
 				56F93C77F6D2107A9C94119F /* ContentView.swift in Sources */,
 				AE2C896844DF3F564F3F5AB5 /* KeychainUserID.swift in Sources */,
+				A7C7101F4144652C8937546A /* LanguagePickerView.swift in Sources */,
 				34863ED0EAC173EF9AEE6E21 /* Message.swift in Sources */,
 				737A077DE49F8340587791F9 /* MessageBubbleView.swift in Sources */,
 				88CF8F4DABB8E940F8A072B7 /* MockChatRepository.swift in Sources */,
@@ -570,6 +589,7 @@
 				BDF9E97DE4DE311006AC6D9B /* ReflectionSummaryView.swift in Sources */,
 				D6CDDCFB82AE2F78879B7971 /* ReflectionView.swift in Sources */,
 				E0904049F95AC93E5903CED8 /* SettingsView.swift in Sources */,
+				A14826C2A6C9F606B190B6FE /* TimezoneSync.swift in Sources */,
 				709E300B477A1A663822FB5C /* TypingIndicatorView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -584,6 +604,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Bellis;
 				INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsArbitraryLoads = NO;
 				INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsLocalNetworking = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -732,6 +753,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Bellis;
 				INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsArbitraryLoads = YES;
 				INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsLocalNetworking = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

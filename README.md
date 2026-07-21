@@ -1,4 +1,6 @@
-# Companion Agent
+# Bellis
+
+*Somewhere you can be fully known.*
 
 Private emotional companion iOS app with a FastAPI backend.
 

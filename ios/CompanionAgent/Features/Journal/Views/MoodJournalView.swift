@@ -21,7 +21,7 @@ struct MoodJournalView: View {
                     entryList
                 }
             }
-            .navigationTitle("心情日记")
+            .navigationTitle(Brand.Module.journal)
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

@@ -1,4 +1,4 @@
-# Product Specification — Companion Agent
+# Product Specification — Bellis
 
 ## Vision
 

@@ -1,4 +1,4 @@
-# Companion Agent — Codex Instructions
+# Bellis — Codex Instructions
 
 ## Project Overview
 Private iOS companion agent app. SwiftUI frontend + FastAPI backend + Supabase Postgres + OpenAI API.

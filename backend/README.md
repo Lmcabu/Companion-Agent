@@ -1,4 +1,4 @@
-# Companion Agent — Backend (MVP skeleton)
+# Bellis — Backend
 
 Spec-driven FastAPI API aligned with `docs/API_SPEC.md`. **24 unit tests** pass with mocked OpenAI.
 

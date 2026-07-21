@@ -6,7 +6,7 @@ insert into public.users (id, display_name, timezone)
 values (
   '00000000-0000-4000-8000-000000000001',
   '老婆',
-  'America/New_York'
+  'Asia/Shanghai'
 )
 on conflict (id) do update set
   display_name = excluded.display_name,
@@ -31,14 +31,8 @@ values
 
 (
   '00000000-0000-4000-8000-000000000001',
-  'profile.preferred_language',
-  $$Default to Chinese when the user writes in Chinese. Use English when the user writes in English or asks for professional/career/technical wording in English.$$
-),
-
-(
-  '00000000-0000-4000-8000-000000000001',
   'profile.timezone',
-  $$The user's primary timezone is America/New_York.$$
+  $$The user's primary timezone is Asia/Shanghai.$$
 ),
 
 (

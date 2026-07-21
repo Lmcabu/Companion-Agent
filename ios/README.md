@@ -1,4 +1,4 @@
-# Companion Agent — iOS
+# Bellis — iOS
 
 SwiftUI + MVVM client wired to [docs/API_SPEC.md](../docs/API_SPEC.md).
 

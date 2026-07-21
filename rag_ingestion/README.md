@@ -1,6 +1,6 @@
 # RAG ingestion (stage 1): source fetch & text extraction
 
-Standalone learning module for the Companion Agent project. It downloads a curated manifest of public PDF and webpage sources, saves raw files locally, extracts readable text, and writes metadata for later chunking and embedding.
+Standalone learning module for the Bellis project. It downloads a curated manifest of public PDF and webpage sources, saves raw files locally, extracts readable text, and writes metadata for later chunking and embedding.
 
 **Stage 1 only** — no OpenAI calls, no chunking, no pgvector, no retrieval.
 

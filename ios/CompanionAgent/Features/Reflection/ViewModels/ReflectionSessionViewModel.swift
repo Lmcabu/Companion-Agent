@@ -84,17 +84,3 @@ final class ReflectionSessionViewModel {
         }
     }
 }
-
-private extension ReflectionHypothesisDTO {
-    func toHypothesis() -> ReflectionHypothesis {
-        ReflectionHypothesis(
-            id: id,
-            statement: statement,
-            evidence: evidence,
-            counterEvidence: counterEvidence,
-            alternativeExplanations: alternativeExplanations,
-            confidence: confidence,
-            userResponse: userResponse
-        )
-    }
-}

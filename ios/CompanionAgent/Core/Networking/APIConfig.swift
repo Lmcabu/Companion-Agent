@@ -32,7 +32,7 @@ enum APIConfig {
         #if DEBUG
         return "http://127.0.0.1:8000"
         #else
-        return "https://companion-agent-api.fly.dev"
+        return "https://companion-v1-production.up.railway.app"
         #endif
     }
 }

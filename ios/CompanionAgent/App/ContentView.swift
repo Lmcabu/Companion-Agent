@@ -8,22 +8,22 @@ struct ContentView: View {
         TabView {
             ChatView()
                 .tabItem {
-                    Label("陪伴", systemImage: "bubble.left.and.heart.fill")
+                    Label(Brand.Module.companion, systemImage: "bubble.left.and.heart.fill")
                 }
 
             MoodJournalView()
                 .tabItem {
-                    Label("日记", systemImage: "heart.text.square")
+                    Label(Brand.Module.journal, systemImage: "heart.text.square")
                 }
 
             ReflectionView()
                 .tabItem {
-                    Label("探索", systemImage: "sparkles")
+                    Label(Brand.Module.reflect, systemImage: "sparkles")
                 }
 
             PlanwiseView()
                 .tabItem {
-                    Label("导航", systemImage: "map")
+                    Label(Brand.Module.plan, systemImage: "map")
                 }
         }
         .tint(theme.primary)

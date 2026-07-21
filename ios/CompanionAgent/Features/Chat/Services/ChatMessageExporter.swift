@@ -18,7 +18,7 @@ enum ChatMessageExporter {
         let formatter = exportDateFormatter
 
         var lines = [
-            "Companion Agent — 聊天记录",
+            "Bellis — 聊天记录",
             "导出时间：\(formatter.string(from: Date()))",
             "消息数量：\(exportable.count)",
             "",

@@ -24,6 +24,7 @@ _PROMPT_INLINE_MEMORY_KEYS = frozenset(
     {
         "profile.preferred_address",
         "profile.preferred_names",
+        "profile.preferred_language",  # ignored — reply language follows the user message
         "preferred_name",
         "agent.use_dynamic_name",
         "tone",
@@ -107,6 +108,8 @@ def build_system_prompt(
     recent_messages: list[dict[str, Any]] | None = None,
     guide_hits: list[dict[str, Any]] | None = None,
     safety_mode: str | None = None,
+    selected_memories: list[dict[str, Any]] | None = None,
+    narrative_summary: str | None = None,
 ) -> str:
     names = resolve_preferred_names(memories)
     use_dynamic = memories.get("agent.use_dynamic_name", "false").lower() == "true"
@@ -140,6 +143,10 @@ def build_system_prompt(
     parts += [
         f"Conversation mode: {mode}.",
         mode_hint,
+        "Language: always match the user's latest message. "
+        "If they write in English, reply in English; if Chinese, reply in Chinese; "
+        "same for any other language. Do not default to Chinese from memories, seed data, "
+        "or earlier chat history. App UI language is unrelated.",
         "Never say you are an AI. No generic therapy filler. No excessive disclaimers.",
         "Do not use denial-heavy reassurance like 你不是... or 不用... to dismiss feelings.",
     ]
@@ -157,9 +164,28 @@ def build_system_prompt(
     if coding_style_pref and mode == "coding_helper_mode":
         parts.append(f"Coding teaching style: {coding_style_pref}.")
 
-    contextual_memories = memories_for_prompt(memories)
-    if contextual_memories:
-        parts.append("memories: " + json.dumps(contextual_memories, ensure_ascii=False))
+    parts.append(
+        "Memory policy: treat listed memories as fallible notes, not definitions of the user. "
+        "Never invent memories. Prefer the current message over stale notes. "
+        "Do not pathologize or turn temporary states into lasting traits."
+    )
+
+    if selected_memories is not None:
+        if selected_memories:
+            parts.append(
+                "selected_memories (max few; scoped for companion): "
+                + json.dumps(selected_memories, ensure_ascii=False)
+            )
+    else:
+        # Legacy fallback path — still exclude reflect/plan prefixes.
+        contextual_memories = memories_for_prompt(memories)
+        if contextual_memories:
+            parts.append(
+                "memories: " + json.dumps(contextual_memories, ensure_ascii=False)
+            )
+
+    if narrative_summary:
+        parts.append("narrative_summary: " + narrative_summary)
 
     if latest_mood:
         parts.append(
@@ -190,7 +216,8 @@ def build_system_prompt(
     parts.append(
         "Reply as a JSON array of 1–3 short text messages, like how a caring person texts — "
         "natural bursts, not one paragraph. No markdown, no bullets, no code blocks. "
-        'Example: ["嗯…", "今天听起来真的很累了", "想聊聊吗？"]'
+        "Use the same language as the user. Format example only: "
+        '["hey…", "sounds like a long day", "want to talk about it?"]'
     )
 
     return "\n".join(parts)

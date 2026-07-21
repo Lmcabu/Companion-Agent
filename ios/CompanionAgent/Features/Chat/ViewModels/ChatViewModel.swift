@@ -9,6 +9,7 @@ final class ChatViewModel {
     private(set) var isLoading = false
     private(set) var isSending = false
     var errorMessage: String?
+    var pendingProposals: [MemoryProposalDTO] = []
 
     private let repository: ChatRepository
 
@@ -40,23 +41,21 @@ final class ChatViewModel {
         errorMessage = nil
         inputText = ""
 
-        // 1. Show user message immediately (optimistic)
         let pendingUser = Message(role: .user, text: text)
         messages.append(pendingUser)
 
-        // 2. Show typing indicator while waiting for API response
         let waitIndicator = Message(role: .typing, text: "")
         messages.append(waitIndicator)
 
         do {
-            let bubbles = try await repository.send(text)
+            let result = try await repository.send(text)
             messages.removeAll { $0.id == waitIndicator.id }
 
-            if !bubbles.isEmpty {
+            if !result.bubbles.isEmpty {
                 try await Task.sleep(nanoseconds: thinkingNanoseconds())
             }
 
-            for (i, bubble) in bubbles.enumerated() {
+            for (i, bubble) in result.bubbles.enumerated() {
                 let indicator = Message(role: .typing, text: "")
                 messages.append(indicator)
 
@@ -67,9 +66,13 @@ final class ChatViewModel {
                     messages.append(bubble)
                 }
 
-                if i < bubbles.count - 1 {
+                if i < result.bubbles.count - 1 {
                     try await Task.sleep(nanoseconds: Self.betweenBubblesNs)
                 }
+            }
+
+            if !result.proposals.isEmpty {
+                pendingProposals = result.proposals
             }
         } catch {
             messages.removeAll { $0.id == pendingUser.id }
@@ -81,13 +84,39 @@ final class ChatViewModel {
         isSending = false
     }
 
+    func confirmProposal(_ proposal: MemoryProposalDTO) async {
+        await respondToProposal(proposal, action: "confirm")
+    }
+
+    func rejectProposal(_ proposal: MemoryProposalDTO) async {
+        await respondToProposal(proposal, action: "reject")
+    }
+
+    private func respondToProposal(_ proposal: MemoryProposalDTO, action: String) async {
+        struct Ack: Decodable {
+            let id: String?
+            let status: String?
+        }
+        struct Empty: Encodable {}
+        _ = try? await APIClient().post(
+            "/memory/items/\(proposal.id)/\(action)",
+            query: ["user_id": APIConfig.userID],
+            body: Empty(),
+            as: Ack.self
+        )
+        pendingProposals.removeAll { $0.id == proposal.id }
+    }
+
+    func dismissProposals() {
+        pendingProposals = []
+    }
+
     func fetchPendingProactive() async {
         guard !isLoading, !isSending else { return }
         do {
             let groups = try await repository.fetchPending()
             guard !groups.isEmpty else { return }
 
-            // Brief pause before the first message — feels like they just sent it
             try await Task.sleep(nanoseconds: 2_000_000_000)
 
             for (gi, bubbles) in groups.enumerated() {
