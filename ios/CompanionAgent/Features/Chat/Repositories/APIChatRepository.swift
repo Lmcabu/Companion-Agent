@@ -23,17 +23,76 @@ final class APIChatRepository: ChatRepository {
         }
     }
 
-    func send(_ text: String) async throws -> [Message] {
+    func send(_ text: String) async throws -> ChatSendResult {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw ChatError.emptyMessage }
 
+        let language = UserDefaults.standard.string(forKey: "app_language")
         let response: ChatResponseBody = try await client.post(
             "/chat",
-            body: ChatRequestBody(userId: APIConfig.userID, message: trimmed),
+            body: ChatRequestBody(userId: APIConfig.userID, message: trimmed, language: language),
             as: ChatResponseBody.self
         )
-        return response.bubbles.map { bubble in
-            Message(role: .assistant, text: bubble, mode: response.mode)
+        let serverIDs = response.bubbleIds ?? [response.messageId]
+        let bubbles = zip(response.bubbles, serverIDs).map { text, sid in
+            Message(role: .assistant, text: text, mode: response.mode, serverID: sid)
         }
+        return ChatSendResult(bubbles: bubbles, proposals: response.proposals ?? [])
+    }
+
+    func sendStream(_ text: String) -> AsyncThrowingStream<ChatStreamEvent, Error> {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            return AsyncThrowingStream { $0.finish(throwing: ChatError.emptyMessage) }
+        }
+        let language = UserDefaults.standard.string(forKey: "app_language")
+        let body = ChatRequestBody(userId: APIConfig.userID, message: trimmed, language: language)
+
+        return AsyncThrowingStream { continuation in
+            Task {
+                do {
+                    for try await json in client.stream("/chat/stream", body: body) {
+                        if let event = ChatStreamEvent.parse(json) {
+                            continuation.yield(event)
+                            if case .done = event { break }
+                            if case .error = event { break }
+                        }
+                    }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+        }
+    }
+
+    func submitFeedback(messageID: String, messageContent: String?, rating: Int, correction: String?, trigger: String) async {
+        struct Ack: Decodable { let id: String }
+        _ = try? await client.post(
+            "/feedback",
+            body: FeedbackRequestBody(
+                userId: APIConfig.userID,
+                messageId: messageID,
+                messageContent: messageContent,
+                rating: rating,
+                correction: correction,
+                trigger: trigger
+            ),
+            as: Ack.self
+        )
+    }
+
+    func regenerate() async throws -> ChatSendResult {
+        let language = UserDefaults.standard.string(forKey: "app_language")
+        let response: RegenerateResponseBody = try await client.post(
+            "/chat/regenerate",
+            body: RegenerateRequestBody(userId: APIConfig.userID, language: language),
+            as: RegenerateResponseBody.self
+        )
+        let serverIDs = response.bubbleIds ?? []
+        let bubbles = zip(response.bubbles, serverIDs).map { text, sid in
+            Message(role: .assistant, text: text, mode: response.mode, serverID: sid)
+        }
+        return ChatSendResult(bubbles: bubbles, proposals: [])
     }
 }

@@ -13,7 +13,7 @@ struct ProfileView: View {
 
                 sectionHeader("称呼与身份", icon: "person.circle")
                 card {
-                    fieldRow(label: "AI 叫你", placeholder: "例：老婆、宝贝", hint: "AI 每次对话默认用这个称呼你", text: $vm.preferredAddress)
+                    fieldRow(label: "AI 叫你", placeholder: "例：老婆", hint: "主称呼；平时会换成宝宝、宝贝等甜甜叫法轮换", text: $vm.preferredAddress)
                     cardDivider
                     fieldRow(label: "语言偏好", placeholder: "例：中文优先，技术内容用英文", hint: nil, text: $vm.languagePreference)
                 }

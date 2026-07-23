@@ -33,6 +33,23 @@ class Settings:
         os.getenv("COMPANION_GUIDE_SIMILARITY_THRESHOLD", "0.2")
     )
     companion_guide_top_k: int = int(os.getenv("COMPANION_GUIDE_TOP_K", "3"))
+    # Agent tools
+    tavily_api_key: str = os.getenv("TAVILY_API_KEY", "")
+    agent_model: str = os.getenv("AGENT_MODEL", "gpt-4o-mini")
+    # LangSmith (optional — agent tracing)
+    langsmith_tracing: bool = _env_bool("LANGSMITH_TRACING", False)
+    langsmith_api_key: str = os.getenv("LANGSMITH_API_KEY", "") or os.getenv(
+        "LANGCHAIN_API_KEY", ""
+    )
+    langsmith_project: str = os.getenv("LANGSMITH_PROJECT", "") or os.getenv(
+        "LANGCHAIN_PROJECT", "bellis-companion"
+    )
+    langsmith_endpoint: str = os.getenv("LANGSMITH_ENDPOINT", "") or os.getenv(
+        "LANGCHAIN_ENDPOINT", ""
+    )
+    # Auth
+    jwt_secret: str = os.getenv("JWT_SECRET", "")
+    apple_bundle_id: str = os.getenv("APPLE_BUNDLE_ID", "com.companionagent.app")
 
 
 @lru_cache

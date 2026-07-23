@@ -5,24 +5,105 @@ import Foundation
 struct ChatRequestBody: Encodable {
     let userId: String
     let message: String
+    let language: String?
 
     enum CodingKeys: String, CodingKey {
         case userId = "user_id"
         case message
+        case language
     }
+}
+
+struct MemoryProposalDTO: Decodable, Identifiable {
+    let id: String
+    let kind: String
+    let content: String
+    let key: String?
 }
 
 struct ChatResponseBody: Decodable {
     let reply: String
     let bubbles: [String]
+    let bubbleIds: [UUID]?
     let mode: String
     let messageId: UUID
+    let proposals: [MemoryProposalDTO]?
 
     enum CodingKeys: String, CodingKey {
         case reply
         case bubbles
+        case bubbleIds = "bubble_ids"
         case mode
         case messageId = "message_id"
+        case proposals = "memory_proposals"
+    }
+}
+
+struct RegenerateRequestBody: Encodable {
+    let userId: String
+    let language: String?
+    enum CodingKeys: String, CodingKey {
+        case userId = "user_id"
+        case language
+    }
+}
+
+struct RegenerateResponseBody: Decodable {
+    let bubbles: [String]
+    let bubbleIds: [UUID]?
+    let mode: String
+    let messageId: String
+    enum CodingKeys: String, CodingKey {
+        case bubbles, mode
+        case bubbleIds = "bubble_ids"
+        case messageId = "message_id"
+    }
+}
+
+struct FeedbackRequestBody: Encodable {
+    let userId: String
+    let messageId: String
+    let messageContent: String?
+    let rating: Int
+    let correction: String?
+    let trigger: String
+    enum CodingKeys: String, CodingKey {
+        case userId = "user_id"
+        case messageId = "message_id"
+        case messageContent = "message_content"
+        case rating, correction, trigger
+    }
+}
+
+struct FeedbackResponseBody: Decodable {
+    let id: String
+}
+
+// MARK: - SSE streaming
+
+enum ChatStreamEvent {
+    case token(delta: String)
+    case done(bubbles: [String], bubbleIds: [String], mode: String, messageId: String)
+    case error(detail: String)
+
+    static func parse(_ jsonString: String) -> ChatStreamEvent? {
+        guard let data = jsonString.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let type = obj["type"] as? String else { return nil }
+        switch type {
+        case "token":
+            return (obj["delta"] as? String).map { .token(delta: $0) }
+        case "done":
+            let bubbles = obj["bubbles"] as? [String] ?? []
+            let ids = obj["bubble_ids"] as? [String] ?? []
+            let mode = obj["mode"] as? String ?? ""
+            let messageId = obj["message_id"] as? String ?? ""
+            return .done(bubbles: bubbles, bubbleIds: ids, mode: mode, messageId: messageId)
+        case "error":
+            return (obj["detail"] as? String).map { .error(detail: $0) }
+        default:
+            return nil
+        }
     }
 }
 

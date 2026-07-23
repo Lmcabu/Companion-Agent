@@ -55,10 +55,11 @@ struct APIClient {
 
     func post<Body: Encodable, T: Decodable>(
         _ path: String,
+        query: [String: String] = [:],
         body: Body,
         as type: T.Type
     ) async throws -> T {
-        try await request(path: path, query: [:], method: "POST", body: body, as: type)
+        try await request(path: path, query: query, method: "POST", body: body, as: type)
     }
 
     func patch<Body: Encodable, T: Decodable>(
@@ -68,6 +69,41 @@ struct APIClient {
         as type: T.Type
     ) async throws -> T {
         try await request(path: path, query: query, method: "PATCH", body: body, as: type)
+    }
+
+    func stream<Body: Encodable>(_ path: String, body: Body) -> AsyncThrowingStream<String, Error> {
+        AsyncThrowingStream { continuation in
+            Task {
+                do {
+                    let url = try buildURL(path: path, query: [:])
+                    var request = URLRequest(url: url)
+                    request.httpMethod = "POST"
+                    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                    request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+                    if let token = KeychainSession.token {
+                        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+                    }
+                    request.httpBody = try encoder.encode(body)
+
+                    let (bytes, response) = try await session.bytes(for: request)
+                    guard let http = response as? HTTPURLResponse else {
+                        throw APIError.invalidResponse
+                    }
+                    guard (200...299).contains(http.statusCode) else {
+                        throw APIError.serverError(statusCode: http.statusCode, message: "stream failed")
+                    }
+
+                    for try await line in bytes.lines {
+                        if line.hasPrefix("data: ") {
+                            continuation.yield(String(line.dropFirst(6)))
+                        }
+                    }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+        }
     }
 
     func delete(_ path: String, query: [String: String] = [:]) async throws {
@@ -93,6 +129,9 @@ struct APIClient {
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if let token = KeychainSession.token {
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
 
         if let body {
             request.httpBody = try encoder.encode(body)

@@ -1,8 +1,26 @@
 from app.services.prompt_builder import (
     build_system_prompt,
+    detect_reply_language,
+    resolve_address_pool,
     resolve_preferred_name,
     resolve_preferred_names,
 )
+
+def test_address_pool_expands_chinese_primary():
+    pool, locked = resolve_address_pool({"preferred_name": "老婆"})
+    assert locked is False
+    assert pool[0] == "老婆"
+    assert "宝宝" in pool
+    assert "宝贝" in pool
+
+
+def test_address_pool_locks_when_disabled():
+    pool, locked = resolve_address_pool(
+        {"preferred_name": "老婆", "agent.use_dynamic_name": "false"}
+    )
+    assert locked is True
+    assert pool == ["老婆"]
+
 
 # ── resolve_preferred_names ──────────────────────────────────────────────────
 
@@ -42,26 +60,35 @@ def test_profile_preferred_names_takes_priority_over_address():
     assert names == ["Daisy", "宝贝"]
 
 
-# ── build_system_prompt — dynamic name ───────────────────────────────────────
+# ── build_system_prompt — nicknames ──────────────────────────────────────────
 
 
-def test_dynamic_name_prompt_when_enabled_and_multiple_names():
+def test_nicknames_rotate_by_default_from_primary():
     prompt = build_system_prompt(
         mode="normal_mode",
-        memories={
-            "profile.preferred_names": "老婆, 宝宝",
-            "agent.use_dynamic_name": "true",
-        },
+        memories={"preferred_name": "老婆"},
         latest_mood=None,
     )
-    assert "vary naturally" in prompt
-    assert "老婆" in prompt
+    assert "rotate sweetly" in prompt
     assert "宝宝" in prompt
-    # Must NOT include the fixed "MUST call" instruction
+    assert "宝贝" in prompt
     assert "MUST call" not in prompt
 
 
-def test_fixed_name_prompt_when_dynamic_disabled():
+def test_explicit_preferred_names_list_is_used():
+    prompt = build_system_prompt(
+        mode="normal_mode",
+        memories={
+            "profile.preferred_names": "老婆, 宝宝, Daisy",
+        },
+        latest_mood=None,
+    )
+    assert "老婆, 宝宝, Daisy" in prompt or "老婆,宝宝,Daisy" in prompt.replace(" ", "")
+    assert "rotate sweetly" in prompt
+    assert "MUST call" not in prompt
+
+
+def test_locked_name_when_dynamic_disabled():
     prompt = build_system_prompt(
         mode="normal_mode",
         memories={
@@ -70,21 +97,8 @@ def test_fixed_name_prompt_when_dynamic_disabled():
         },
         latest_mood=None,
     )
-    assert "MUST call" in prompt
-    assert "vary naturally" not in prompt
-
-
-def test_fixed_name_prompt_when_only_one_name_even_if_dynamic_on():
-    prompt = build_system_prompt(
-        mode="normal_mode",
-        memories={
-            "profile.preferred_names": "老婆",
-            "agent.use_dynamic_name": "true",
-        },
-        latest_mood=None,
-    )
-    # Only one name → fall back to fixed even if dynamic enabled
-    assert "MUST call" in prompt
+    assert "preferred_name: 老婆" in prompt
+    assert "rotate sweetly" not in prompt
 
 
 # ── build_system_prompt — profile keys injected ──────────────────────────────
@@ -149,3 +163,57 @@ def test_guide_hits_injected_with_crisis_safety_mode():
     assert (
         "do not romanticize" in prompt.lower() or "Prioritize real-world help" in prompt
     )
+
+
+# ── reply language ───────────────────────────────────────────────────────────
+
+
+def test_detect_reply_language_english_with_chinese_nickname():
+    assert detect_reply_language("Why you speak in Chinese") == "en"
+    assert detect_reply_language("Just busy with interviews") == "en"
+    assert detect_reply_language("Do you love me 老婆") == "en"
+
+
+def test_detect_reply_language_chinese():
+    assert detect_reply_language("你为什么说中文") == "zh"
+    assert detect_reply_language("今天好累") == "zh"
+
+
+def test_english_user_message_forces_english_reply_constraint():
+    prompt = build_system_prompt(
+        mode="normal_mode",
+        memories={"preferred_name": "老婆"},
+        latest_mood=None,
+        user_message="Why you speak in Chinese",
+        recent_messages=[
+            {"role": "assistant", "content": "对不起，老婆。我会多给你发消息的！"}
+        ],
+    )
+    assert "REQUIRED_REPLY_LANGUAGE: English" in prompt
+    assert "Nickname language does not change reply language" in prompt
+
+
+def test_chinese_user_message_forces_chinese_reply_constraint():
+    prompt = build_system_prompt(
+        mode="normal_mode",
+        memories={"preferred_name": "老婆"},
+        latest_mood=None,
+        user_message="今天好累",
+    )
+    assert "REQUIRED_REPLY_LANGUAGE: Chinese" in prompt
+
+
+def test_companion_is_person_not_interviewer():
+    prompt = build_system_prompt(
+        mode="normal_mode",
+        memories={
+            "preferred_name": "老婆",
+            "agent.boyfriend_companion_style": "warm presence, not counselor",
+        },
+        latest_mood=None,
+        user_message="you just ask questions",
+    )
+    assert "parallel dimension" in prompt
+    assert "Do not end most turns with a question" in prompt
+    assert "Companion presence: warm presence, not counselor" in prompt
+    assert "Want to talk about it?" in prompt  # listed as a banned template

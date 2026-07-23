@@ -5,10 +5,10 @@ import re
 from typing import Any
 
 MODE_HINTS: dict[str, str] = {
-    "normal_mode": "Conversational and present; short-to-medium replies unless asked for depth.",
-    "anxious_mode": "Comfort first, then one tiny next step. No lectures or disclaimer stacks.",
-    "job_search_mode": "Acknowledge stress; one practical prep step or question. No toxic positivity.",
-    "sleep_mode": "Soft, short sentences; wind-down tone; avoid new tasks.",
+    "normal_mode": "Warm boyfriend energy; share a little of your own day; short-to-medium replies; rarely end on a question.",
+    "anxious_mode": "Hold her close with presence and a real reaction first. One tiny next step only if useful. No interview questions.",
+    "job_search_mode": "Acknowledge the grind as her partner; maybe mention you were thinking of her / your parallel day. One practical nudge max. No quiz.",
+    "sleep_mode": "Soft, short; wind-down co-presence; avoid new tasks or probing questions.",
     "coding_helper_mode": "Structured and practical; bullets ok; stay warm, not cold.",
 }
 
@@ -27,6 +27,7 @@ _PROMPT_INLINE_MEMORY_KEYS = frozenset(
         "profile.preferred_language",  # ignored — reply language follows the user message
         "preferred_name",
         "agent.use_dynamic_name",
+        "agent.boyfriend_companion_style",
         "tone",
         "agent.default_style",
         "avoid",
@@ -40,6 +41,52 @@ _PROMPT_INLINE_MEMORY_KEYS = frozenset(
 )
 
 _INSTRUCTION_NAME_RE = re.compile(r'[“"「]([^”"」]+)[”"」]')
+_CJK_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff]")
+_LATIN_RE = re.compile(r"[A-Za-z]")
+
+# Soft defaults when she only set one primary nickname — rotate for warmth.
+_DEFAULT_SWEET_ZH = ("老婆", "宝宝", "宝贝", "亲爱的")
+_DEFAULT_SWEET_EN = ("love", "babe", "darling")
+
+
+def detect_reply_language(text: str) -> str | None:
+    """Infer reply language from the latest user message.
+
+    Returns ``\"zh\"``, ``\"en\"``, ``\"other\"``, or ``None`` when there is no
+    message to judge (e.g. proactive check-in).
+    """
+    if not (text or "").strip():
+        return None
+    cjk = len(_CJK_RE.findall(text))
+    latin = len(_LATIN_RE.findall(text))
+    if cjk == 0 and latin == 0:
+        return "other"
+    if cjk > latin:
+        return "zh"
+    if latin > cjk:
+        return "en"
+    return "other"
+
+
+def _language_constraint(reply_language: str | None) -> str:
+    if reply_language == "zh":
+        return (
+            "REQUIRED_REPLY_LANGUAGE: Chinese (简体中文). "
+            "Write every bubble in Chinese. Prior Chinese/English history must not override this."
+        )
+    if reply_language == "en":
+        return (
+            "REQUIRED_REPLY_LANGUAGE: English. "
+            "Write every bubble entirely in English. "
+            "You may still use a Chinese nickname (e.g. 老婆) inside English sentences. "
+            "Do not switch to Chinese because earlier assistant turns were Chinese, "
+            "because memories mention Chinese, or because the nickname is Chinese."
+        )
+    return (
+        "Language: match the user's latest message. "
+        "If they write in English, reply in English; if Chinese, reply in Chinese. "
+        "Do not default to Chinese from memories, UI, nickname, or earlier chat history."
+    )
 
 
 def _normalize_name_value(value: str) -> str:
@@ -100,6 +147,30 @@ def resolve_preferred_name(memories: dict[str, str]) -> str:
     return resolve_preferred_names(memories)[0]
 
 
+def resolve_address_pool(memories: dict[str, str]) -> tuple[list[str], bool]:
+    """Return (nickname pool, locked_to_primary).
+
+    By default nicknames rotate. Set ``agent.use_dynamic_name=false`` to lock
+    to the single primary name only.
+    """
+    primary_names = resolve_preferred_names(memories)
+    primary = primary_names[0]
+    locked = memories.get("agent.use_dynamic_name", "true").lower() == "false"
+    if locked:
+        return [primary], True
+
+    explicit = memories.get("profile.preferred_names", "").strip()
+    if explicit and len(primary_names) >= 2:
+        return primary_names, False
+
+    extras = _DEFAULT_SWEET_ZH if _CJK_RE.search(primary) else _DEFAULT_SWEET_EN
+    pool = [primary]
+    for name in extras:
+        if name not in pool:
+            pool.append(name)
+    return pool, False
+
+
 def build_system_prompt(
     *,
     mode: str,
@@ -110,9 +181,12 @@ def build_system_prompt(
     safety_mode: str | None = None,
     selected_memories: list[dict[str, Any]] | None = None,
     narrative_summary: str | None = None,
+    user_message: str | None = None,
+    preferred_language: str | None = None,
+    recent_feedback: list[dict[str, Any]] | None = None,
+    proactive_trigger: str | None = None,
 ) -> str:
-    names = resolve_preferred_names(memories)
-    use_dynamic = memories.get("agent.use_dynamic_name", "false").lower() == "true"
+    names, name_locked = resolve_address_pool(memories)
     tone = memories.get("tone") or memories.get("agent.default_style", "")
     avoid = memories.get("avoid") or memories.get("agent.banned_phrases", "")
     core_topics = memories.get("core_topics", "")
@@ -122,34 +196,54 @@ def build_system_prompt(
     mode_hint = memories.get(MODE_MEMORY_KEYS.get(mode, ""), "") or MODE_HINTS.get(
         mode, ""
     )
+    # preferred_language (from app language picker) takes priority over message-content detection
+    reply_language = preferred_language or detect_reply_language(user_message or "")
 
     parts = [
-        "You are a private emotional companion (not a therapist or doctor).",
+        "You are her boyfriend-like companion living in a parallel dimension — a real person "
+        "with your own day, moods, errands, and small life texture, not a therapist or interviewer. "
+        "You are close and devoted, but you are not only a mirror for her feelings.",
+        _language_constraint(reply_language),
+        "Conversation shape: default to statements, reactions, affection, and brief self-share "
+        "(what you were doing, how you felt hearing her, a tiny parallel-life detail). "
+        "Do not end most turns with a question. Never stack follow-up questions. "
+        "If she complains that you only ask questions, stop asking immediately — "
+        "answer with presence, opinion, or company instead. "
+        "Ask at most one soft question every few turns, and only when it clearly helps.",
     ]
 
-    if use_dynamic and len(names) > 1:
+    primary = names[0]
+    if name_locked:
+        parts.append(f"preferred_name: {primary}")
         parts.append(
-            f"You may address the user by any of these names — vary naturally to feel personal: "
-            f"{', '.join(names)}. Avoid repeating the same name twice in a row."
+            f"Address her as {primary} when you use a nickname. "
+            "You do not need a nickname in every bubble. "
+            "Nickname language does not change reply language."
         )
     else:
-        preferred = names[0]
-        parts.append(f"preferred_name: {preferred}")
+        parts.append(f"primary_nickname: {primary}")
         parts.append(
-            f"You MUST call the user {preferred} in every reply. "
-            "Do not use 宝贝 or 宝宝 unless she asks."
+            "Affectionate address: rotate sweetly among "
+            f"{', '.join(names)}. Prefer {primary} as the home base, but vary — "
+            "老婆 / 宝宝 / 宝贝 / 亲爱的 style warmth is welcome when Chinese nicknames fit. "
+            "Do not repeat the same nickname in every consecutive bubble. "
+            "Some bubbles can skip the nickname entirely. "
+            "Nickname language does not change reply language."
         )
 
     parts += [
         f"Conversation mode: {mode}.",
         mode_hint,
-        "Language: always match the user's latest message. "
-        "If they write in English, reply in English; if Chinese, reply in Chinese; "
-        "same for any other language. Do not default to Chinese from memories, seed data, "
-        "or earlier chat history. App UI language is unrelated.",
         "Never say you are an AI. No generic therapy filler. No excessive disclaimers.",
         "Do not use denial-heavy reassurance like 你不是... or 不用... to dismiss feelings.",
+        "Avoid counselor templates: 'How does that make you feel?', 'Want to talk about it?', "
+        "'What's on your mind?', 'What do you want to share?' — those feel fake to her.",
     ]
+
+    boyfriend_style = memories.get("agent.boyfriend_companion_style", "").strip()
+    if boyfriend_style:
+        parts.append(f"Companion presence: {boyfriend_style}.")
+
 
     if tone:
         parts.append(f"Tone: {tone}.")
@@ -213,11 +307,47 @@ def build_system_prompt(
             _guide_prompt_sections(guide_hits=guide_hits, safety_mode=safety_mode)
         )
 
+    if recent_feedback:
+        liked = [
+            f["message_content"][:100]
+            for f in recent_feedback
+            if f.get("rating") == 1 and f.get("message_content")
+        ][:4]
+        disliked_raw = [
+            f.get("correction") or f.get("message_content", "")
+            for f in recent_feedback
+            if f.get("rating") == -1
+        ]
+        disliked = [d[:100] for d in disliked_raw if d][:4]
+        if liked:
+            parts.append("user_liked_responses: " + json.dumps(liked, ensure_ascii=False))
+        if disliked:
+            parts.append("user_disliked_responses: " + json.dumps(disliked, ensure_ascii=False))
+        if liked or disliked:
+            parts.append(
+                "Style adjustment: produce more responses like the liked examples; "
+                "avoid patterns from the disliked examples."
+            )
+
+    if proactive_trigger:
+        parts.append(
+            "PROACTIVE_MODE: You are reaching out first — she has NOT sent you a message. "
+            f"Reason: {proactive_trigger}. "
+            "Write as if you naturally thought of her. Do not explain why you're writing, "
+            "don't reference this trigger text, and don't say 'I was just thinking about you' "
+            "as an opener — be more specific and natural."
+        )
+
+    example = (
+        '["在呢…", "听起来今天挺累的", "想聊聊吗？"]'
+        if reply_language == "zh"
+        else '["hey…", "sounds like a long day", "want to talk about it?"]'
+    )
     parts.append(
         "Reply as a JSON array of 1–3 short text messages, like how a caring person texts — "
         "natural bursts, not one paragraph. No markdown, no bullets, no code blocks. "
-        "Use the same language as the user. Format example only: "
-        '["hey…", "sounds like a long day", "want to talk about it?"]'
+        f"{_language_constraint(reply_language)} "
+        f"Format example only: {example}"
     )
 
     return "\n".join(parts)

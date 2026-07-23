@@ -68,6 +68,24 @@ Requires `supabase/schema.sql` and `supabase/seed.sql` applied first.
 
 Set `OPENAI_API_KEY` in `.env` for real replies when running uvicorn.
 
+### LangSmith (optional)
+
+To trace LangGraph agent runs (LLM + tools) in [LangSmith](https://smith.langchain.com):
+
+1. Create an API key in LangSmith → Settings → API Keys.
+2. Add to `.env`:
+
+```bash
+LANGSMITH_TRACING=true
+LANGSMITH_API_KEY=lsv2_pt_...
+LANGSMITH_PROJECT=bellis-companion
+```
+
+3. Restart uvicorn. Send a chat. Open the project in LangSmith — runs appear as `chat` / `chat_stream` / `chat_regenerate`.
+4. Filter by tags like `anxious_mode` or `safety:normal`.
+
+Traces include prompts and message content — keep the project private.
+
 ## Layout
 
 ```

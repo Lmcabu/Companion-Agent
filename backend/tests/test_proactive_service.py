@@ -235,6 +235,10 @@ def _make_store(trigger_types_today: set[str], local_hour: int):
     store.get_recent_message_hours.return_value = []
     store.get_todays_trigger_types.return_value = trigger_types_today
     store.get_latest_mood.return_value = None
+    # No prior messages → session guard skips cleanly
+    store.get_last_user_message_time.return_value = None
+    store.list_messages.return_value = []
+    store.get_last_proactive_time.return_value = None
     return store
 
 

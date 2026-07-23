@@ -8,11 +8,13 @@ enum APIConfig {
     static var defaultUserID: String { KeychainUserID.id }
 
     static var userID: String {
+        // 1. Debug override from Settings
         let stored = UserDefaults.standard.string(forKey: userIDKey)?
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        if let stored, !stored.isEmpty {
-            return stored
-        }
+        if let stored, !stored.isEmpty { return stored }
+        // 2. Authenticated user (Sign in with Apple)
+        if let sessionUID = KeychainSession.userID { return sessionUID }
+        // 3. Fallback device UUID (dev / pre-auth)
         return KeychainUserID.id
     }
 

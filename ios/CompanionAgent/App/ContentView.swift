@@ -8,7 +8,7 @@ struct ContentView: View {
         TabView {
             ChatView()
                 .tabItem {
-                    Label(Brand.Module.companion, systemImage: "bubble.left.and.heart.fill")
+                    Label(Brand.Module.companion, systemImage: "ellipsis.bubble.fill")
                 }
 
             MoodJournalView()

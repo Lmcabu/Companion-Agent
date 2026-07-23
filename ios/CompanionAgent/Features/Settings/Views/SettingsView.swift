@@ -1,15 +1,25 @@
 import SwiftUI
 
 struct SettingsView: View {
-    @AppStorage("night_mode_enabled") private var nightModeEnabled = false
+
+    // MARK: - Preferences
+
+    @AppStorage("companion_name") private var companionName = "Luna"
+    @AppStorage("night_mode_enabled") private var proactiveEnabled = false
     @AppStorage("proactive_pause_enabled") private var proactivePauseEnabled = false
-    @AppStorage("use_mock_chat") private var useMockChat = false
+    @AppStorage("proactive_pause_until") private var proactivePauseUntil: Double = 0
     @AppStorage("use_local_mood") private var useLocalMood = false
+    @AppStorage(ThemeOption.storageKey) private var themeRaw = ThemeOption.blush.rawValue
+
+    // Debug-only preferences — not read in production UI
     @AppStorage(APIConfig.baseURLOverrideKey) private var apiBaseURLOverride = ""
     @AppStorage(APIConfig.userIDKey) private var apiUserID = APIConfig.defaultUserID
-    @AppStorage(ThemeOption.storageKey) private var themeRaw = ThemeOption.blush.rawValue
-    @AppStorage("companion_name") private var companionName = "Luna"
+    @AppStorage("use_mock_chat") private var useMockChat = false
+
     @Environment(\.dismiss) private var dismiss
+
+    // MARK: - Transient state
+
     @State private var isExporting = false
     @State private var showShareSheet = false
     @State private var shareItems: [Any] = []
@@ -20,154 +30,42 @@ struct SettingsView: View {
 
     private var theme: ThemeOption { ThemeOption(rawValue: themeRaw) ?? .blush }
 
+    // MARK: - Pause helpers
+
+    private var isPaused: Bool {
+        proactivePauseUntil > Date().timeIntervalSince1970
+    }
+
+    private var pauseUntilDate: Date {
+        Date(timeIntervalSince1970: proactivePauseUntil)
+    }
+
+    private var pauseResumeLabel: String {
+        let cal = Calendar.current
+        let hm = DateFormatter()
+        hm.dateFormat = "HH:mm"
+        let time = hm.string(from: pauseUntilDate)
+        if cal.isDateInToday(pauseUntilDate) { return "已暂停，今天 \(time) 恢复" }
+        if cal.isDateInTomorrow(pauseUntilDate) { return "已暂停，明天 \(time) 恢复" }
+        let full = DateFormatter(); full.dateFormat = "M月d日 HH:mm"
+        return "已暂停，\(full.string(from: pauseUntilDate)) 恢复"
+    }
+
+    // MARK: - Body
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 sheetHeader
-
-                // MARK: Theme
-                sectionHeader("主题")
-                card {
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack {
-                            Text("外观颜色")
-                                .font(.system(size: 14))
-                                .foregroundStyle(theme.textPrimary)
-                            Spacer()
-                            Text(theme.displayName)
-                                .font(.system(size: 13))
-                                .foregroundStyle(theme.primaryDeep)
-                        }
-                        HStack(spacing: 14) {
-                            ForEach(ThemeOption.allCases, id: \.rawValue) { option in
-                                let selected = themeRaw == option.rawValue
-                                Button {
-                                    withAnimation(.spring(response: 0.25)) { themeRaw = option.rawValue }
-                                } label: {
-                                    Circle()
-                                        .fill(option.dotGradient)
-                                        .frame(width: 28, height: 28)
-                                        .overlay(Circle().stroke(selected ? option.textMid : Color.clear, lineWidth: 2).padding(-3))
-                                        .scaleEffect(selected ? 1.18 : 1.0)
-                                }
-                                .buttonStyle(.plain)
-                                .animation(.spring(response: 0.25), value: selected)
-                            }
-                        }
-                    }
-                    .padding(14)
-                }
-
-                // MARK: Companion
-                sectionHeader("伴侣")
-                card {
-                    settingsField(label: "伴侣名字", placeholder: "Luna", text: $companionName)
-                }
-
-                // MARK: Backend
-                sectionHeader("连接")
-                card {
-                    infoRow(label: "用户 ID", value: APIConfig.userID)
-                    cardDivider
-                    infoRow(label: "时区", value: TimeZone.current.identifier)
-                    #if DEBUG
-                    cardDivider
-                    settingsField(
-                        label: "API 地址 (Debug)",
-                        placeholder: APIConfig.defaultBaseURLString,
-                        text: $apiBaseURLOverride,
-                        keyboardType: .URL
-                    )
-                    cardDivider
-                    settingsField(label: "覆盖用户 ID", placeholder: APIConfig.defaultUserID, text: $apiUserID, isMonospaced: true)
-                    cardDivider
-                    infoRow(label: "当前 API", value: APIConfig.baseURL.absoluteString)
-                    #endif
-                }
-
-                // MARK: Data
-                sectionHeader("数据")
-                card {
-                    Button {
-                        Task { await exportAllMessages() }
-                    } label: {
-                        HStack {
-                            Label("导出聊天记录", systemImage: "square.and.arrow.up")
-                                .font(.system(size: 14))
-                                .foregroundStyle(theme.textPrimary)
-                            Spacer()
-                            if isExporting {
-                                ProgressView().tint(theme.primary)
-                            }
-                        }
-                        .padding(14)
-                    }
-                    .disabled(isExporting)
-                }
-
-                // MARK: Notifications
-                sectionHeader("通知")
-                card {
-                    toggleRow(label: "夜间主动提醒", isOn: $nightModeEnabled)
-                    cardDivider
-                    toggleRow(label: "暂停主动提醒（24小时）", isOn: $proactivePauseEnabled)
-                }
-
+                themeSection
+                companionSection
+                proactiveSection
+                memoryPrivacySection
+                dataSection
+                aboutSection
                 #if DEBUG
-                // MARK: Debug
-                sectionHeader("调试")
-                card {
-                    toggleRow(label: "本地模拟聊天", isOn: $useMockChat)
-                    cardDivider
-                    toggleRow(label: "心情仅保存本机", isOn: $useLocalMood)
-                }
+                devSection
                 #endif
-
-                // MARK: Memory
-                sectionHeader("记忆管理")
-                card {
-                    Button {
-                        showMemories = true
-                        Task { await loadMemories() }
-                    } label: {
-                        HStack {
-                            Label("Bellis remembers", systemImage: "brain")
-                                .font(.system(size: 14))
-                                .foregroundStyle(theme.textPrimary)
-                            Spacer()
-                            if isLoadingMemories {
-                                ProgressView().tint(theme.primary)
-                            } else {
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(theme.textLight)
-                            }
-                        }
-                        .padding(14)
-                    }
-                }
-
-                // MARK: About
-                sectionHeader("关于")
-                card {
-                    VStack(alignment: .leading, spacing: 0) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(Brand.name)
-                                .font(.system(size: 15, weight: .medium, design: .serif))
-                                .foregroundStyle(theme.textPrimary)
-                            Text(Brand.philosophy)
-                                .font(.system(size: 12, design: .serif))
-                                .foregroundStyle(theme.textLight)
-                                .italic()
-                        }
-                        .padding(14)
-                        cardDivider
-                        infoRow(label: "版本", value: "1.0.0")
-                        cardDivider
-                        infoRow(label: "Build", value: AppBuildInfo.label)
-                    }
-                }
-
                 Spacer(minLength: 40)
             }
         }
@@ -176,8 +74,8 @@ struct SettingsView: View {
             ActivityShareSheet(items: shareItems)
         }
         .sheet(isPresented: $showMemories) {
-            MemoryManagementSheet(memories: $memories, theme: theme) { memoryId in
-                await deleteMemory(id: memoryId)
+            MemoryManagementSheet(memories: $memories, theme: theme) { id in
+                await deleteMemory(id: id)
             }
             .presentationDragIndicator(.visible)
         }
@@ -186,114 +84,264 @@ struct SettingsView: View {
         } message: {
             Text(exportErrorMessage ?? "")
         }
-        .task {
-            await TimezoneSync.syncIfNeeded()
-        }
+        .task { await TimezoneSync.syncIfNeeded() }
     }
 
-    private var exportErrorPresented: Binding<Bool> {
-        Binding(
-            get: { exportErrorMessage != nil },
-            set: { if !$0 { exportErrorMessage = nil } }
-        )
-    }
+    // MARK: - Sections
 
-    private func loadMemories() async {
-        guard !isLoadingMemories else { return }
-        isLoadingMemories = true
-        defer { isLoadingMemories = false }
-        do {
-            struct MemoryItemListDTO: Decodable {
-                let items: [ItemDTO]
-                struct ItemDTO: Decodable {
-                    let id: String
-                    let kind: String
-                    let key: String?
-                    let content: String
-                    let scope: [String]
-                    let status: String
-                    let confirmedByUser: Bool?
-
-                    enum CodingKeys: String, CodingKey {
-                        case id, kind, key, content, scope, status
-                        case confirmedByUser = "confirmed_by_user"
+    private var themeSection: some View {
+        Group {
+            sectionHeader("外观")
+            card {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Text("外观颜色")
+                            .font(.system(size: 14))
+                            .foregroundStyle(theme.textPrimary)
+                        Spacer()
+                        Text(theme.displayName)
+                            .font(.system(size: 13))
+                            .foregroundStyle(theme.primaryDeep)
+                    }
+                    HStack(spacing: 14) {
+                        ForEach(ThemeOption.allCases, id: \.rawValue) { option in
+                            let selected = themeRaw == option.rawValue
+                            Button {
+                                withAnimation(.spring(response: 0.25)) { themeRaw = option.rawValue }
+                            } label: {
+                                Circle()
+                                    .fill(option.dotGradient)
+                                    .frame(width: 28, height: 28)
+                                    .overlay(
+                                        Circle()
+                                            .stroke(selected ? option.textMid : Color.clear, lineWidth: 2)
+                                            .padding(-3)
+                                    )
+                                    .scaleEffect(selected ? 1.18 : 1.0)
+                            }
+                            .buttonStyle(.plain)
+                            .animation(.spring(response: 0.25), value: selected)
+                        }
                     }
                 }
+                .padding(14)
             }
-            let dto: MemoryItemListDTO = try await APIClient().get(
-                "/memory/items",
-                query: ["user_id": APIConfig.userID],
-                as: MemoryItemListDTO.self
-            )
-            memories = dto.items.map {
-                MemoryItem(
-                    id: $0.id,
-                    key: $0.key ?? $0.kind,
-                    value: $0.content,
-                    kind: $0.kind,
-                    status: $0.status,
-                    scope: $0.scope.joined(separator: ", ")
-                )
+        }
+    }
+
+    private var companionSection: some View {
+        Group {
+            sectionHeader("伴侣")
+            card {
+                settingsField(label: "伴侣名字", placeholder: "Luna", text: $companionName)
             }
-        } catch {
-            // Fallback to legacy key/value list if items endpoint unavailable.
-            struct MemoryListDTO: Decodable {
-                let memories: [MemoryDTO]
-                struct MemoryDTO: Decodable {
-                    let id: String
-                    let memory_key: String
-                    let memory_value: String
+        }
+    }
+
+    private var proactiveSection: some View {
+        Group {
+            sectionHeader("主动陪伴")
+            card {
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle(isOn: $proactiveEnabled) {
+                        Text("允许 \(companionName) 主动联系我")
+                            .font(.system(size: 14))
+                            .foregroundStyle(theme.textPrimary)
+                    }
+                    .tint(theme.primary)
+                    Text("开启后，\(companionName) 会在合适的时候主动来找你。")
+                        .font(.system(size: 12))
+                        .foregroundStyle(theme.textLight)
+                }
+                .padding(14)
+
+                if proactiveEnabled {
+                    cardDivider
+                    pauseRow
                 }
             }
-            if let dto: MemoryListDTO = try? await APIClient().get(
-                "/memory",
-                query: ["user_id": APIConfig.userID],
-                as: MemoryListDTO.self
-            ) {
-                memories = dto.memories.map {
-                    MemoryItem(id: $0.id, key: $0.memory_key, value: $0.memory_value)
+        }
+    }
+
+    @ViewBuilder
+    private var pauseRow: some View {
+        if isPaused {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(pauseResumeLabel)
+                        .font(.system(size: 14))
+                        .foregroundStyle(theme.textPrimary)
+                    Text("提前恢复后 \(companionName) 会正常联系你。")
+                        .font(.system(size: 12))
+                        .foregroundStyle(theme.textLight)
+                }
+                Spacer()
+                Button("恢复") {
+                    proactivePauseUntil = 0
+                    proactivePauseEnabled = false
+                }
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(theme.primary)
+            }
+            .padding(14)
+        } else {
+            VStack(alignment: .leading, spacing: 4) {
+                Button {
+                    proactivePauseUntil = Date().timeIntervalSince1970 + 86400
+                    proactivePauseEnabled = true
+                } label: {
+                    Text("暂停主动联系 24 小时")
+                        .font(.system(size: 14))
+                        .foregroundStyle(theme.textPrimary)
+                }
+                .buttonStyle(.plain)
+                Text("在接下来的 24 小时内，\(companionName) 不会主动发消息。")
+                    .font(.system(size: 12))
+                    .foregroundStyle(theme.textLight)
+            }
+            .padding(14)
+        }
+    }
+
+    private var memoryPrivacySection: some View {
+        Group {
+            sectionHeader("记忆与隐私")
+            card {
+                Button {
+                    showMemories = true
+                    Task { await loadMemories() }
+                } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Bellis 的记忆")
+                                .font(.system(size: 14))
+                                .foregroundStyle(theme.textPrimary)
+                            Text("查看 \(companionName) 记住了什么，也可以删除不需要的记忆。")
+                                .font(.system(size: 12))
+                                .foregroundStyle(theme.textLight)
+                        }
+                        Spacer()
+                        if isLoadingMemories {
+                            ProgressView().tint(theme.primary)
+                        } else {
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 12))
+                                .foregroundStyle(theme.textLight)
+                        }
+                    }
+                    .padding(14)
+                }
+                .buttonStyle(.plain)
+
+                cardDivider
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle(isOn: $useLocalMood) {
+                        Text("心情记录仅存本机")
+                            .font(.system(size: 14))
+                            .foregroundStyle(theme.textPrimary)
+                    }
+                    .tint(theme.primary)
+                    Text(useLocalMood
+                        ? "心情数据保存在这台设备上，不会上传。"
+                        : "你可以决定心情记录是否离开这台设备。")
+                        .font(.system(size: 12))
+                        .foregroundStyle(theme.textLight)
+                }
+                .padding(14)
+            }
+        }
+    }
+
+    private var dataSection: some View {
+        Group {
+            sectionHeader("我的数据")
+            card {
+                Button {
+                    Task { await exportAllMessages() }
+                } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Label("导出聊天记录", systemImage: "square.and.arrow.up")
+                                .font(.system(size: 14))
+                                .foregroundStyle(theme.textPrimary)
+                            Text("导出你和 \(companionName) 的全部聊天记录。")
+                                .font(.system(size: 12))
+                                .foregroundStyle(theme.textLight)
+                        }
+                        Spacer()
+                        if isExporting { ProgressView().tint(theme.primary) }
+                    }
+                    .padding(14)
+                }
+                .buttonStyle(.plain)
+                .disabled(isExporting)
+            }
+        }
+    }
+
+    private var aboutSection: some View {
+        Group {
+            sectionHeader("关于")
+            card {
+                VStack(alignment: .leading, spacing: 0) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(Brand.name)
+                            .font(.system(size: 15, weight: .medium, design: .serif))
+                            .foregroundStyle(theme.textPrimary)
+                        Text(Brand.philosophy)
+                            .font(.system(size: 12, design: .serif))
+                            .foregroundStyle(theme.textLight)
+                            .italic()
+                    }
+                    .padding(14)
+                    cardDivider
+                    infoRow(label: "版本", value: "1.0.0")
                 }
             }
         }
     }
 
-    private func deleteMemory(id: String) async {
-        do {
-            try await APIClient().delete("/memory/items/\(id)", query: ["user_id": APIConfig.userID])
-        } catch {
-            try? await APIClient().delete("/memory/\(id)", query: ["user_id": APIConfig.userID])
-        }
-        memories.removeAll { $0.id == id }
-    }
-
-    private func exportAllMessages() async {
-        isExporting = true
-        defer { isExporting = false }
-
-        do {
-            let messages = try await ChatRepositoryProvider.make().loadMessages()
-            shareItems = try ChatMessageExporter.makeExportFiles(
-                messages: messages,
-                options: .init(
-                    companionName: companionName,
-                    userID: apiUserID
+    #if DEBUG
+    private var devSection: some View {
+        Group {
+            sectionHeader("开发者工具")
+            card {
+                toggleRow(label: "本地模拟聊天", isOn: $useMockChat)
+                cardDivider
+                settingsField(
+                    label: "API 地址",
+                    placeholder: APIConfig.defaultBaseURLString,
+                    text: $apiBaseURLOverride,
+                    keyboardType: .URL
                 )
-            )
-            showShareSheet = true
-        } catch {
-            exportErrorMessage = error.localizedDescription
+                cardDivider
+                settingsField(
+                    label: "覆盖用户 ID",
+                    placeholder: APIConfig.defaultUserID,
+                    text: $apiUserID,
+                    isMonospaced: true
+                )
+                cardDivider
+                infoRow(label: "用户 ID", value: APIConfig.userID)
+                cardDivider
+                infoRow(label: "当前 API", value: APIConfig.baseURL.absoluteString)
+                cardDivider
+                infoRow(label: "时区", value: TimeZone.current.identifier)
+                cardDivider
+                infoRow(label: "Build", value: AppBuildInfo.label)
+            }
         }
     }
+    #endif
 
     // MARK: - Sheet header
 
     private var sheetHeader: some View {
         HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("设置")
-                    .font(.system(size: 22, weight: .medium, design: .serif))
-                    .foregroundStyle(theme.textPrimary)
-            }
+            Text("设置")
+                .font(.system(size: 22, weight: .medium, design: .serif))
+                .foregroundStyle(theme.textPrimary)
             Spacer()
             Button { dismiss() } label: {
                 Image(systemName: "xmark.circle.fill")
@@ -306,7 +354,7 @@ struct SettingsView: View {
         .padding(.bottom, 14)
     }
 
-    // MARK: - Helpers
+    // MARK: - Primitive components
 
     private func sectionHeader(_ title: String) -> some View {
         Text(title)
@@ -378,6 +426,87 @@ struct SettingsView: View {
         .tint(theme.primary)
         .padding(14)
     }
+
+    private var exportErrorPresented: Binding<Bool> {
+        Binding(
+            get: { exportErrorMessage != nil },
+            set: { if !$0 { exportErrorMessage = nil } }
+        )
+    }
+
+    // MARK: - Data operations
+
+    private func loadMemories() async {
+        guard !isLoadingMemories else { return }
+        isLoadingMemories = true
+        defer { isLoadingMemories = false }
+        do {
+            struct MemoryItemListDTO: Decodable {
+                let items: [ItemDTO]
+                struct ItemDTO: Decodable {
+                    let id: String
+                    let kind: String
+                    let key: String?
+                    let content: String
+                    let scope: [String]
+                    let status: String
+                    let confirmedByUser: Bool?
+                    enum CodingKeys: String, CodingKey {
+                        case id, kind, key, content, scope, status
+                        case confirmedByUser = "confirmed_by_user"
+                    }
+                }
+            }
+            let dto: MemoryItemListDTO = try await APIClient().get(
+                "/memory/items",
+                query: ["user_id": APIConfig.userID],
+                as: MemoryItemListDTO.self
+            )
+            memories = dto.items.map {
+                MemoryItem(id: $0.id, key: $0.key ?? $0.kind, value: $0.content, kind: $0.kind, status: $0.status)
+            }
+        } catch {
+            struct MemoryListDTO: Decodable {
+                let memories: [MemoryDTO]
+                struct MemoryDTO: Decodable {
+                    let id: String
+                    let memory_key: String
+                    let memory_value: String
+                }
+            }
+            if let dto: MemoryListDTO = try? await APIClient().get(
+                "/memory",
+                query: ["user_id": APIConfig.userID],
+                as: MemoryListDTO.self
+            ) {
+                memories = dto.memories.map { MemoryItem(id: $0.id, key: $0.memory_key, value: $0.memory_value) }
+            }
+        }
+    }
+
+    private func deleteMemory(id: String) async {
+        do {
+            try await APIClient().delete("/memory/items/\(id)", query: ["user_id": APIConfig.userID])
+        } catch {
+            try? await APIClient().delete("/memory/\(id)", query: ["user_id": APIConfig.userID])
+        }
+        memories.removeAll { $0.id == id }
+    }
+
+    private func exportAllMessages() async {
+        isExporting = true
+        defer { isExporting = false }
+        do {
+            let messages = try await ChatRepositoryProvider.make().loadMessages()
+            shareItems = try ChatMessageExporter.makeExportFiles(
+                messages: messages,
+                options: .init(companionName: companionName, userID: APIConfig.userID)
+            )
+            showShareSheet = true
+        } catch {
+            exportErrorMessage = error.localizedDescription
+        }
+    }
 }
 
 // MARK: - Memory types
@@ -388,8 +517,9 @@ struct MemoryItem: Identifiable {
     let value: String
     var kind: String = ""
     var status: String = ""
-    var scope: String = ""
 }
+
+// MARK: - Memory management sheet
 
 private struct MemoryManagementSheet: View {
     @Binding var memories: [MemoryItem]
@@ -401,40 +531,27 @@ private struct MemoryManagementSheet: View {
         NavigationStack {
             List {
                 if memories.isEmpty {
-                    Text("No saved memories yet")
+                    Text("暂时没有保存的记忆。")
                         .foregroundStyle(theme.textLight)
                         .font(.system(size: 14))
                         .listRowBackground(Color.clear)
                 } else {
                     ForEach(memories) { item in
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack(spacing: 8) {
-                                if !item.kind.isEmpty {
-                                    Text(item.kind)
-                                        .font(.system(size: 10, weight: .medium))
-                                        .foregroundStyle(theme.primaryDeep)
-                                }
-                                if !item.status.isEmpty {
-                                    Text(item.status)
-                                        .font(.system(size: 10))
-                                        .foregroundStyle(theme.textLight)
-                                }
-                                Spacer()
+                        VStack(alignment: .leading, spacing: 5) {
+                            if !item.kind.isEmpty {
+                                Text(friendlyKind(item.kind))
+                                    .font(.system(size: 10, weight: .medium))
+                                    .foregroundStyle(theme.primaryDeep)
                             }
-                            Text(item.key)
-                                .font(.system(size: 11, design: .monospaced))
-                                .foregroundStyle(theme.textLight)
                             Text(item.value)
-                                .font(.system(size: 13))
+                                .font(.system(size: 14))
                                 .foregroundStyle(theme.textPrimary)
                                 .lineLimit(4)
-                            if !item.scope.isEmpty {
-                                Text("scope: \(item.scope)")
-                                    .font(.system(size: 10))
-                                    .foregroundStyle(theme.textLight)
-                            }
+                            Text(friendlyKey(item.key))
+                                .font(.system(size: 11))
+                                .foregroundStyle(theme.textLight)
                         }
-                        .padding(.vertical, 2)
+                        .padding(.vertical, 3)
                         .listRowBackground(theme.cardBg)
                     }
                     .onDelete { indexSet in
@@ -448,14 +565,30 @@ private struct MemoryManagementSheet: View {
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
             .background(theme.bg.ignoresSafeArea())
-            .navigationTitle("Bellis remembers")
+            .navigationTitle("Bellis 的记忆")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }.foregroundStyle(theme.primary)
+                    Button("完成") { dismiss() }.foregroundStyle(theme.primary)
                 }
             }
         }
+    }
+
+    private func friendlyKind(_ kind: String) -> String {
+        switch kind {
+        case "fact": return "事实"
+        case "preference": return "偏好"
+        case "event": return "事件"
+        case "profile": return "档案"
+        case "emotion": return "情绪"
+        default: return kind
+        }
+    }
+
+    private func friendlyKey(_ key: String) -> String {
+        let last = key.split(separator: ".").last.map(String.init) ?? key
+        return last.replacingOccurrences(of: "_", with: " ")
     }
 }
 

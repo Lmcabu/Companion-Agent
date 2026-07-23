@@ -24,9 +24,15 @@ targets:
           - "**/.DS_Store"
     resources:
       - path: CompanionAgent/Resources/Assets.xcassets
+    entitlements:
+      path: CompanionAgent/CompanionAgent.entitlements
+      properties:
+        com.apple.developer.applesignin:
+          - Default
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.companionagent.app
+        CODE_SIGN_ENTITLEMENTS: CompanionAgent/CompanionAgent.entitlements
         INFOPLIST_KEY_CFBundleDisplayName: Bellis
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES

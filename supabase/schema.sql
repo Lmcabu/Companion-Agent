@@ -11,8 +11,12 @@ create table if not exists users (
   id uuid primary key default gen_random_uuid(),
   display_name text,
   timezone text,
+  apple_sub text unique,  -- stable Apple user identifier (Sign in with Apple)
   created_at timestamptz not null default now()
 );
+
+-- Migration: run if table already exists
+-- alter table users add column if not exists apple_sub text unique;
 
 -- ---------------------------------------------------------------------------
 -- messages
@@ -146,7 +150,7 @@ create table if not exists scheduled_messages (
   user_id uuid not null references users (id) on delete cascade,
   scheduled_for timestamptz not null,
   trigger_type text not null default 'morning' check (
-    trigger_type in ('morning', 'afternoon', 'night', 'silence', 'mood_followup', 'random_caring')
+    trigger_type in ('morning', 'afternoon', 'night', 'silence', 'mood_followup', 'random_caring', 'agent_reminder')
   ),
   time_of_day text check (
     time_of_day is null or time_of_day in ('morning', 'afternoon', 'night')
@@ -200,6 +204,24 @@ create table if not exists planwise_experiments (
 
 create index if not exists planwise_experiments_direction_idx
   on planwise_experiments (direction_id);
+
+-- ---------------------------------------------------------------------------
+-- message_feedback  (RL signal collection — thumbs, corrections, regenerate)
+-- ---------------------------------------------------------------------------
+create table if not exists message_feedback (
+  id              uuid primary key default gen_random_uuid(),
+  user_id         uuid not null references users(id) on delete cascade,
+  message_id      uuid references messages(id) on delete set null,
+  message_content text,
+  rating          int  not null check (rating in (-1, 1)),
+  correction      text,
+  trigger         text not null default 'thumbs'
+                  check (trigger in ('thumbs', 'regenerate', 'correction')),
+  created_at      timestamptz default now()
+);
+
+create index if not exists message_feedback_user_idx
+  on message_feedback(user_id, created_at desc);
 
 -- ---------------------------------------------------------------------------
 -- api_usage  (per-user daily message tracking for rate limiting)

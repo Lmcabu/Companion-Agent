@@ -9,7 +9,7 @@ final class ProfileViewModel {
     // 称呼与身份
     var preferredAddress: String = ""       // profile.preferred_address  (primary name)
     var preferredNames: String = ""         // profile.preferred_names    (comma-separated list)
-    var useDynamicName: Bool = false        // agent.use_dynamic_name     (AI picks from list)
+    var useDynamicName: Bool = true         // agent.use_dynamic_name     (rotate sweet nicknames)
     var languagePreference: String = ""     // profile.preferred_language
 
     // AI 风格
@@ -74,7 +74,7 @@ final class ProfileViewModel {
             for (key, path) in stringKeyFields {
                 setStringField(path, to: map[key] ?? "")
             }
-            useDynamicName = map["agent.use_dynamic_name"] == "true"
+            useDynamicName = map["agent.use_dynamic_name"] != "false"
         } catch {
             errorMessage = error.localizedDescription
         }

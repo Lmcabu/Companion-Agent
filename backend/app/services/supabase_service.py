@@ -10,6 +10,9 @@ from app.models.schemas import MemoryResponse, MoodLogResponse
 
 DEFAULT_MEMORIES: tuple[tuple[str, str], ...] = (
     ("preferred_name", "老婆"),
+    ("profile.preferred_address", "老婆"),
+    ("profile.preferred_names", "老婆,宝宝,宝贝,亲爱的"),
+    ("agent.use_dynamic_name", "true"),
     ("tone", "stable boyfriend, warm, direct, lightly humorous"),
     ("avoid", "robotic analysis, generic therapy tone, excessive logic"),
     ("core_topics", "job search, coding, AI agents, emotional support, sleep"),
@@ -45,6 +48,14 @@ def seed_default_memories(store: "InMemorySupabaseService", user_id: str) -> Non
 
 
 class SupabaseService:
+    def find_user_by_apple_sub(self, apple_sub: str) -> dict[str, Any] | None:
+        raise NotImplementedError
+
+    def create_user_with_apple(
+        self, user_id: str, apple_sub: str, display_name: str | None = None
+    ) -> dict[str, Any]:
+        raise NotImplementedError
+
     def upsert_memory(
         self, user_id: str, memory_key: str, memory_value: str
     ) -> dict[str, Any]:
@@ -224,6 +235,26 @@ class SupabaseService:
     def delete_memory(self, memory_id: str, user_id: str) -> bool:
         raise NotImplementedError
 
+    # ------------------------------------------------------------------
+    # Feedback (RL)
+    # ------------------------------------------------------------------
+
+    def save_feedback(
+        self,
+        user_id: str,
+        message_id: str,
+        rating: int,
+        message_content: str | None = None,
+        correction: str | None = None,
+        trigger: str = "thumbs",
+    ) -> dict[str, Any]:
+        raise NotImplementedError
+
+    def get_recent_feedback(
+        self, user_id: str, limit: int = 20
+    ) -> list[dict[str, Any]]:
+        raise NotImplementedError
+
 
 class InMemorySupabaseService(SupabaseService):
     def __init__(self) -> None:
@@ -236,6 +267,24 @@ class InMemorySupabaseService(SupabaseService):
         self._reflection_hypotheses: list[dict[str, Any]] = []
         self._planwise_directions: list[dict[str, Any]] = []
         self._planwise_experiments: list[dict[str, Any]] = []
+        self._feedback: list[dict[str, Any]] = []
+        self._users: list[dict[str, Any]] = []
+
+    def find_user_by_apple_sub(self, apple_sub: str) -> dict[str, Any] | None:
+        return next((u for u in self._users if u.get("apple_sub") == apple_sub), None)
+
+    def create_user_with_apple(
+        self, user_id: str, apple_sub: str, display_name: str | None = None
+    ) -> dict[str, Any]:
+        row = {
+            "id": UUID(user_id),
+            "apple_sub": apple_sub,
+            "display_name": display_name,
+            "created_at": datetime.now(UTC),
+        }
+        self._users.append(row)
+        self._user_ids.add(user_id)
+        return row
 
     def upsert_memory(
         self, user_id: str, memory_key: str, memory_value: str
@@ -316,6 +365,7 @@ class InMemorySupabaseService(SupabaseService):
         }
         self._messages.setdefault(user_id, []).append(user_row)
         last_row: dict[str, Any] = {}
+        all_ids: list[str] = []
         for bubble in bubbles:
             last_row = {
                 "id": uuid4(),
@@ -325,7 +375,9 @@ class InMemorySupabaseService(SupabaseService):
                 "mode": mode,
                 "created_at": now,
             }
+            all_ids.append(str(last_row["id"]))
             self._messages[user_id].append(last_row)
+        last_row["bubble_ids"] = all_ids
         return last_row
 
     def list_messages(self, user_id: str) -> list[dict[str, Any]]:
@@ -652,6 +704,32 @@ class InMemorySupabaseService(SupabaseService):
             return True
         return False
 
+    def save_feedback(
+        self,
+        user_id: str,
+        message_id: str,
+        rating: int,
+        message_content: str | None = None,
+        correction: str | None = None,
+        trigger: str = "thumbs",
+    ) -> dict[str, Any]:
+        row: dict[str, Any] = {
+            "id": uuid4(),
+            "user_id": user_id,
+            "message_id": message_id,
+            "message_content": message_content,
+            "rating": rating,
+            "correction": correction,
+            "trigger": trigger,
+            "created_at": datetime.now(UTC),
+        }
+        self._feedback.append(row)
+        return row
+
+    def get_recent_feedback(self, user_id: str, limit: int = 20) -> list[dict[str, Any]]:
+        user_fb = [f for f in self._feedback if f["user_id"] == user_id]
+        return sorted(user_fb, key=lambda x: x["created_at"], reverse=True)[:limit]
+
 
 class SupabasePersistence(SupabaseService):
     """Real Supabase client using schema from supabase/schema.sql."""
@@ -674,6 +752,31 @@ class SupabasePersistence(SupabaseService):
         )
         rows = result.data or []
         return rows[0] if rows else None
+
+    def find_user_by_apple_sub(self, apple_sub: str) -> dict[str, Any] | None:
+        result = (
+            self._client.table("users")
+            .select("id, display_name, apple_sub, created_at")
+            .eq("apple_sub", apple_sub)
+            .limit(1)
+            .execute()
+        )
+        rows = result.data or []
+        return rows[0] if rows else None
+
+    def create_user_with_apple(
+        self, user_id: str, apple_sub: str, display_name: str | None = None
+    ) -> dict[str, Any]:
+        now = datetime.now(UTC).isoformat()
+        row: dict[str, Any] = {
+            "id": user_id,
+            "apple_sub": apple_sub,
+            "created_at": now,
+        }
+        if display_name:
+            row["display_name"] = display_name
+        self._client.table("users").insert(row).execute()
+        return row
 
     def upsert_memory(
         self, user_id: str, memory_key: str, memory_value: str
@@ -813,8 +916,10 @@ class SupabasePersistence(SupabaseService):
             }
         ).execute()
         last_id = ""
+        all_ids: list[str] = []
         for bubble in bubbles:
             last_id = str(uuid4())
+            all_ids.append(last_id)
             self._client.table("messages").insert(
                 {
                     "id": last_id,
@@ -832,6 +937,7 @@ class SupabasePersistence(SupabaseService):
             "content": bubbles[-1],
             "mode": mode,
             "created_at": _parse_ts(now),
+            "bubble_ids": all_ids,
         }
 
     def list_messages(self, user_id: str) -> list[dict[str, Any]]:
@@ -1336,6 +1442,47 @@ class SupabasePersistence(SupabaseService):
             .execute()
         )
         return bool(result.data)
+
+    def save_feedback(
+        self,
+        user_id: str,
+        message_id: str,
+        rating: int,
+        message_content: str | None = None,
+        correction: str | None = None,
+        trigger: str = "thumbs",
+    ) -> dict[str, Any]:
+        self._ensure_user(user_id)
+        new_id = str(uuid4())
+        now = datetime.now(UTC).isoformat()
+        row: dict[str, Any] = {
+            "id": new_id,
+            "user_id": user_id,
+            "message_id": message_id,
+            "rating": rating,
+            "trigger": trigger,
+            "created_at": now,
+        }
+        if message_content is not None:
+            row["message_content"] = message_content
+        if correction is not None:
+            row["correction"] = correction
+        self._client.table("message_feedback").insert(row).execute()
+        return {"id": new_id, "created_at": _parse_ts(now)}
+
+    def get_recent_feedback(self, user_id: str, limit: int = 20) -> list[dict[str, Any]]:
+        try:
+            result = (
+                self._client.table("message_feedback")
+                .select("id, rating, message_content, correction, trigger, created_at")
+                .eq("user_id", user_id)
+                .order("created_at", desc=True)
+                .limit(limit)
+                .execute()
+            )
+            return result.data or []
+        except Exception:
+            return []
 
 
 def _parse_ts(value: str | datetime) -> datetime:

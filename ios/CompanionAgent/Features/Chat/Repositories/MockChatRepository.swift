@@ -22,7 +22,19 @@ final class MockChatRepository: ChatRepository {
         return messages
     }
 
-    func send(_ text: String) async throws -> [Message] {
+    func submitFeedback(messageID: String, messageContent: String?, rating: Int, correction: String?, trigger: String) async {}
+
+    func regenerate() async throws -> ChatSendResult {
+        let bubbleTexts = mockReplies.randomElement() ?? ["老婆，我在呢。"]
+        let bubbles = bubbleTexts.map { Message(role: .assistant, text: $0) }
+        if let last = messages.lastIndex(where: { $0.role == .assistant }) {
+            messages.removeSubrange(last...)
+        }
+        messages.append(contentsOf: bubbles)
+        return ChatSendResult(bubbles: bubbles, proposals: [])
+    }
+
+    func send(_ text: String) async throws -> ChatSendResult {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             throw ChatError.emptyMessage
@@ -36,7 +48,7 @@ final class MockChatRepository: ChatRepository {
         let bubbleTexts = mockReplies.randomElement() ?? ["老婆，我在呢。"]
         let bubbles = bubbleTexts.map { Message(role: .assistant, text: $0) }
         messages.append(contentsOf: bubbles)
-        return bubbles
+        return ChatSendResult(bubbles: bubbles, proposals: [])
     }
 }
 

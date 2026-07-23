@@ -110,6 +110,8 @@ class OpenAIService:
         safety_mode: str | None = None,
         selected_memories: list[dict[str, Any]] | None = None,
         narrative_summary: str | None = None,
+        preferred_language: str | None = None,
+        recent_feedback: list[dict[str, Any]] | None = None,
     ) -> list[str]:
         system_prompt = build_system_prompt(
             mode=mode,
@@ -120,6 +122,9 @@ class OpenAIService:
             safety_mode=safety_mode,
             selected_memories=selected_memories,
             narrative_summary=narrative_summary,
+            user_message=user_message,
+            preferred_language=preferred_language,
+            recent_feedback=recent_feedback,
         )
         messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
         for row in (recent_messages or [])[-20:]:
@@ -206,13 +211,13 @@ class OpenAIService:
             else ""
         )
         system = (
-            f"You are a private emotional companion. preferred_name: {preferred}.\n"
-            f"You MUST call the user {preferred}.\n"
-            f"Never say you are an AI. No generic therapy filler.\n"
+            f"You are her boyfriend-like companion. primary_nickname: {preferred}.\n"
+            f"Rotate sweet nicknames; {preferred} is home base. Not every bubble needs a name.\n"
+            f"Never say you are an AI. No generic therapy filler. Prefer presence over questions.\n"
             f"{memories_line}{mood_line}\n"
             "Reply as a JSON array of 1–2 short text messages, like texting. "
             "Natural, caring, brief. No markdown.\n"
-            f'Example: ["{preferred}，早安", "今天有什么计划吗？"]'
+            f'Example: ["{preferred}，早安", "我这边刚忙完，想你了"]'
         )
 
         client = self._get_client()

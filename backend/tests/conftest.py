@@ -11,6 +11,17 @@ from app.services.supabase_service import InMemorySupabaseService
 DEV_USER_ID = "00000000-0000-4000-8000-000000000001"
 
 
+@pytest.fixture(autouse=True)
+def _disable_langsmith(monkeypatch):
+    """Keep unit tests offline — never phone home to LangSmith."""
+    monkeypatch.setenv("LANGSMITH_TRACING", "false")
+    monkeypatch.setenv("LANGCHAIN_TRACING_V2", "false")
+    monkeypatch.delenv("LANGSMITH_API_KEY", raising=False)
+    monkeypatch.delenv("LANGCHAIN_API_KEY", raising=False)
+    # configure_langsmith may have set these earlier in the process
+    monkeypatch.setenv("LANGSMITH_TRACING", "false")
+
+
 class MockOpenAIService(OpenAIService):
     def __init__(self) -> None:
         super().__init__(api_key="test-mock-key")
@@ -101,10 +112,23 @@ def mock_openai() -> MockOpenAIService:
 
 
 @pytest.fixture
-def client(memory_store: InMemorySupabaseService, mock_openai: MockOpenAIService):
+def client(memory_store: InMemorySupabaseService, mock_openai: MockOpenAIService, monkeypatch):
     app.dependency_overrides[get_supabase_service] = lambda: memory_store
     app.dependency_overrides[get_openai_service] = lambda: mock_openai
     app.dependency_overrides[get_guide_retriever] = lambda: NullGuideRetriever()
+
+    async def _fake_run_agent(**kwargs):
+        _ = kwargs
+        return ["老婆，我在呢。", "今天先好好照顾自己。"]
+
+    async def _fake_run_agent_stream(**kwargs):
+        _ = kwargs
+        yield ("token", "老婆，我在呢。")
+        yield ("end", '["老婆，我在呢。", "今天先好好照顾自己。"]')
+
+    monkeypatch.setattr("app.routes.chat.run_agent", _fake_run_agent)
+    monkeypatch.setattr("app.routes.chat.run_agent_stream", _fake_run_agent_stream)
+
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()

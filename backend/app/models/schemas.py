@@ -45,11 +45,38 @@ class HealthResponse(BaseModel):
 class ChatRequest(BaseModel):
     user_id: str
     message: str
+    language: str | None = None  # "en" | "zh" — sent from the iOS language picker
 
 
 class ChatResponse(BaseModel):
     reply: str
     bubbles: list[str]
+    bubble_ids: list[str]
+    mode: str
+    message_id: str
+
+
+class FeedbackRequest(BaseModel):
+    user_id: str
+    message_id: str
+    message_content: str | None = None
+    rating: int  # +1 like | -1 dislike
+    correction: str | None = None
+    trigger: str = "thumbs"  # "thumbs" | "regenerate" | "correction"
+
+
+class FeedbackResponse(BaseModel):
+    id: str
+
+
+class RegenerateRequest(BaseModel):
+    user_id: str
+    language: str | None = None
+
+
+class RegenerateResponse(BaseModel):
+    bubbles: list[str]
+    bubble_ids: list[str]
     mode: str
     message_id: str
 

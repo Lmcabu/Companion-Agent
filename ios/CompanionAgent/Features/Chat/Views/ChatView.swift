@@ -19,6 +19,7 @@ private struct ChatViewContent: View {
     @State private var showShareSheet = false
     @State private var shareItems: [Any] = []
     @State private var exportErrorMessage: String?
+    @State private var correctionText = ""
 
     @AppStorage(ThemeOption.storageKey) private var themeRaw = ThemeOption.blush.rawValue
     @AppStorage("companion_name") private var companionName = "Luna"
@@ -71,6 +72,14 @@ private struct ChatViewContent: View {
         }
         .sheet(isPresented: $showShareSheet) {
             ActivityShareSheet(items: shareItems)
+        }
+        .sheet(item: $viewModel.correctionTarget) { target in
+            CorrectionSheet(
+                bubbleText: target.text,
+                correctionText: $correctionText
+            ) {
+                Task { await viewModel.submitCorrection(correctionText) }
+            }
         }
         .alert("导出失败", isPresented: exportErrorPresented) {
             Button("好", role: .cancel) { exportErrorMessage = nil }
@@ -127,27 +136,24 @@ private struct ChatViewContent: View {
             Spacer()
 
             VStack(spacing: 3) {
-                ZStack {
-                    Circle().fill(theme.petalColor.opacity(0.45)).frame(width: 42, height: 42)
-                    Circle().fill(theme.primaryFaint).frame(width: 38, height: 38)
+                ZStack(alignment: .bottomTrailing) {
+                    Image("BellisLogo")
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 40, height: 40)
+                        .clipShape(Circle())
+                        .overlay(Circle().stroke(theme.border, lineWidth: 1))
+
                     Circle()
-                        .fill(LinearGradient(
-                            colors: [theme.primaryFaint, theme.primary],
-                            startPoint: .topLeading, endPoint: .bottomTrailing
-                        ))
-                        .frame(width: 32, height: 32)
-                    Text(String(companionName.prefix(1)))
-                        .font(.system(size: 13, weight: .medium, design: .serif))
-                        .foregroundStyle(theme.primaryDeep)
+                        .fill(Color(hex: 0x6BC97E))
+                        .frame(width: 9, height: 9)
+                        .overlay(Circle().stroke(theme.bg, lineWidth: 1.5))
                 }
 
                 HStack(spacing: 4) {
                     Text(companionName)
                         .font(.system(size: 14, weight: .medium, design: .serif))
                         .foregroundStyle(theme.textPrimary)
-                    Circle()
-                        .fill(Color(hex: 0x6BC97E))
-                        .frame(width: 6, height: 6)
                 }
 
                 Text("在呢")
@@ -238,21 +244,39 @@ private struct ChatViewContent: View {
                     } else if !viewModel.isLoading && viewModel.messages.isEmpty {
                         emptyState
                     }
+                    let lastAssistantID = viewModel.messages.last(where: { $0.role == .assistant })?.id
                     ForEach(viewModel.messages) { message in
                         if message.role == .typing {
                             TypingIndicatorView()
                                 .id(message.id)
                                 .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .leading)))
                         } else {
-                            MessageBubbleView(message: message)
-                                .id(message.id)
-                                .transition(.asymmetric(
-                                    insertion: .scale(
-                                        scale: 0.88,
-                                        anchor: message.role == .user ? .bottomTrailing : .bottomLeading
-                                    ).combined(with: .opacity),
-                                    removal: .opacity
-                                ))
+                            MessageBubbleView(
+                                message: message,
+                                rating: viewModel.bubbleRatings[message.id],
+                                isLastAssistant: message.id == lastAssistantID && !viewModel.isSending,
+                                onLike: message.role == .assistant ? {
+                                    Task { await viewModel.rateBubble(message, rating: 1) }
+                                } : nil,
+                                onDislike: message.role == .assistant ? {
+                                    Task { await viewModel.rateBubble(message, rating: -1) }
+                                } : nil,
+                                onRetry: (message.id == lastAssistantID && !viewModel.isSending) ? {
+                                    Task { await viewModel.regenerateLast() }
+                                } : nil,
+                                onCorrect: message.role == .assistant ? {
+                                    correctionText = ""
+                                    viewModel.correctionTarget = message
+                                } : nil
+                            )
+                            .id(message.id)
+                            .transition(.asymmetric(
+                                insertion: .scale(
+                                    scale: 0.88,
+                                    anchor: message.role == .user ? .bottomTrailing : .bottomLeading
+                                ).combined(with: .opacity),
+                                removal: .opacity
+                            ))
                         }
                     }
                 }
