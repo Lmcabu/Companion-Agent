@@ -13,6 +13,12 @@ API contract: [docs/API.md](docs/API.md)
 | :---: | :---: | :---: | :---: |
 | <img src="docs/screenshots/chat.png" width="180" alt="Bellis companion chat with sample messages"> | <img src="docs/screenshots/journal.png" width="180" alt="Journal with sample mood entries"> | <img src="docs/screenshots/reflect.png" width="180" alt="Reflect with guided reflection topics"> | <img src="docs/screenshots/plan.png" width="180" alt="Plan with sample goals"> |
 
+### Chat themes
+
+| 雾粉 · Blush | 鼠尾草绿 · Sage | 深夜墨 · Ink |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/chat-blush.gif" width="200" alt="Bellis chat with falling pink petals"> | <img src="docs/screenshots/chat-sage.gif" width="200" alt="Bellis chat with falling sage-green petals"> | <img src="docs/screenshots/chat-ink.gif" width="200" alt="Bellis chat with falling violet petals"> |
+
 ## Repository layout
 
 ```text
