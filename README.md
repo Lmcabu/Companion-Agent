@@ -7,6 +7,12 @@ Private emotional companion iOS app with a FastAPI backend.
 Product spec: [docs/MASTER_SPEC.md](docs/MASTER_SPEC.md)  
 API contract: [docs/API.md](docs/API.md)
 
+## iOS screenshots
+
+| Companion | Journal | Reflect | Plan |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/chat.png" width="180" alt="Bellis companion chat with sample messages"> | <img src="docs/screenshots/journal.png" width="180" alt="Journal with sample mood entries"> | <img src="docs/screenshots/reflect.png" width="180" alt="Reflect with guided reflection topics"> | <img src="docs/screenshots/plan.png" width="180" alt="Plan with sample goals"> |
+
 ## Repository layout
 
 ```text
